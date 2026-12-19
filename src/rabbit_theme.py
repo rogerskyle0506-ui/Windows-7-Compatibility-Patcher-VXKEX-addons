@@ -229,22 +229,15 @@ def apply_rabbit_theme(root):
         arrowcolor=p["cyan"],
     )
 
-    # Set taskbar / window icon cleanly on Windows 7
-    ico_path = find_asset_path(os.path.join("assets", "rabbit_icon.ico"))
-    if ico_path and os.name == "nt":
+    # Set window icon safely using PNG iconphoto (avoids Tk 8.6 Win7 iconbitmap ICO crash)
+    badge_path = find_asset_path(os.path.join("assets", "rabbit_badge.png"))
+    if badge_path:
         try:
-            root.iconbitmap(default=ico_path)
+            ico = tk.PhotoImage(file=badge_path)
+            root._rabbit_icon = ico
+            root.iconphoto(True, ico)
         except Exception:
             pass
-    else:
-        badge_path = find_asset_path(os.path.join("assets", "rabbit_badge.png"))
-        if badge_path:
-            try:
-                ico = tk.PhotoImage(file=badge_path)
-                root._rabbit_icon = ico
-                root.iconphoto(True, ico)
-            except Exception:
-                pass
     return style
 
 
