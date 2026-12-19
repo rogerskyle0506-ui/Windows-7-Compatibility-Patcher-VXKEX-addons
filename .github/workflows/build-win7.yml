@@ -31,8 +31,11 @@ jobs:
             exit 0
           fi
 
+          workflow_file=".github/workflows/build-win7.yml"
           stage_dir="$(mktemp -d)"
-          trap 'rm -rf "$stage_dir"' EXIT
+          workflow_backup="$(mktemp)"
+          trap 'rm -rf "$stage_dir"; rm -f "$workflow_backup"' EXIT
+          cp "$workflow_file" "$workflow_backup"
 
           python3 - "$zip_file" "$stage_dir" <<'PY'
           import sys
@@ -54,6 +57,8 @@ jobs:
 
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
           cp -a "$stage_dir"/. .
+          mkdir -p "$(dirname "$workflow_file")"
+          cp "$workflow_backup" "$workflow_file"
           rm -f -- "$zip_file"
 
           git config user.name "github-actions[bot]"
