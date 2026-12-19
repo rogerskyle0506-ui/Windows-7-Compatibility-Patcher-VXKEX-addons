@@ -1,15 +1,9 @@
-name: Build Win7 Revival & VxKex Toolkit v2.1
+name: Build Win7 Revival & VxKex Toolkit v2
 
 on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
-    paths-ignore:
-      - '*.zip'
-      - 'README.md'
-  workflow_run:
-    workflows: [ "Unzip Uploaded Toolkit ZIP" ]
-    types: [ completed ]
   workflow_dispatch:
 
 permissions:
@@ -17,50 +11,50 @@ permissions:
 
 jobs:
   build:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: windows-2022
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [ x64, x86 ]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.7.9 (${{ matrix.arch }} - Native Windows 7 SP1 Compatible)
+      - name: Set up Python 3.8.10 (Windows 7 SP1 compatible)
         uses: actions/setup-python@v5
         with:
-          python-version: '3.7.9'
-          architecture: ${{ matrix.arch }}
+          python-version: '3.8.10'
 
-      - name: Verify Python, OpenSSL, and Tkinter
+      - name: Install Python dependencies
         run: |
-          python -c "import sys, ssl, tkinter; print('Python:', sys.version); print('OpenSSL:', ssl.OPENSSL_VERSION); print('Tk:', tkinter.TkVersion)"
-
-      - name: Install runtime and build dependencies
-        run: |
-          python -m pip install --upgrade "pip<24.1"
+          python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install -r requirements-build.txt
+          pip install pyinstaller==5.13.2
 
-      - name: Build standalone Windows 7 EXEs (${{ matrix.arch }})
+      - name: Build standalone Windows 7 EXEs
         shell: cmd
         run: |
-          pyinstaller --noconfirm --clean --noupx --onefile --windowed --uac-admin --paths src --paths stub --runtime-hook src\pyi_rth_win7_path.py --add-data "data\fix_database.json;data" --collect-data certifi --hidden-import _ssl --hidden-import _tkinter --name Win7RevivalHub src\toolkit_hub.py
-          pyinstaller --noconfirm --clean --noupx --onefile --windowed --paths src --paths stub --runtime-hook src\pyi_rth_win7_path.py --add-data "data\fix_database.json;data" --hidden-import _tkinter --name DllTriage src\dll_triage.py
-          pyinstaller --noconfirm --clean --noupx --onefile --windowed --uac-admin --paths src --runtime-hook src\pyi_rth_win7_path.py --hidden-import _tkinter --name VxKexManager src\vxkex_manager.py
-          pyinstaller --noconfirm --clean --noupx --onefile --paths src --runtime-hook src\pyi_rth_win7_path.py --collect-data certifi --hidden-import _ssl --name TlsSidekick src\tls_sidekick.py
+          pyinstaller --onefile --windowed --uac-admin --paths src --paths stub --add-data "data\fix_database.json;data" --collect-data certifi --name Win7RevivalHub src\toolkit_hub.py
+          pyinstaller --onefile --windowed --paths src --paths stub --add-data "data\fix_database.json;data" --name DllTriage src\dll_triage.py
+          pyinstaller --onefile --windowed --uac-admin --paths src --name VxKexManager src\vxkex_manager.py
+          pyinstaller --onefile --paths src --collect-data certifi --name TlsSidekick src\tls_sidekick.py
 
-      - name: Setup MSVC ${{ matrix.arch }} compiler
+      - name: Setup MSVC x64 compiler
         uses: ilammy/msvc-dev-cmd@v1
         with:
-          arch: ${{ matrix.arch }}
+          arch: x64
 
-      - name: Compile Stub Shim DLL (${{ matrix.arch }})
+      - name: Compile 64-bit Stub Shim DLL
         shell: cmd
         run: |
-          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_${{ matrix.arch }}.obj /Fe:dist\stub_shim_${{ matrix.arch }}.dll
+          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_x64.obj /Fe:dist\stub_shim_x64.dll
+
+      - name: Setup MSVC x86 compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Compile 32-bit Stub Shim DLL
+        shell: cmd
+        run: |
+          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_x86.obj /Fe:dist\stub_shim_x86.dll
 
       - name: Clean leftovers and bundle helper scripts
         shell: cmd
@@ -73,20 +67,14 @@ jobs:
           copy scripts\enable_tls12_win7.reg dist\
           copy README.md dist\
 
-      - name: Upload Build Artifact (${{ matrix.arch }})
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Win7-VxKex-Toolkit-v2.1-${{ matrix.arch }}
+          name: Win7-VxKex-Toolkit-v2
           path: dist/
-
-      - name: Zip artifact for GitHub Release (on tag)
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        run: |
-          Compress-Archive -Path dist\* -DestinationPath "Win7-VxKex-Toolkit-${{ matrix.arch }}.zip" -Force
 
       - name: Create GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: Win7-VxKex-Toolkit-${{ matrix.arch }}.zip
+          files: dist/*
