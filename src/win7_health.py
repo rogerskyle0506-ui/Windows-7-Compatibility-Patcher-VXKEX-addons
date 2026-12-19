@@ -504,6 +504,33 @@ def run_health_checks(log_cb=None):
         "action_id": None if roots_ok else "root_certs",
     })
 
+    # 11c. Microsoft Edge WebView2 Runtime (Needed for Epic Games Launcher & modern apps)
+    wv2_ver = ""
+    wv2_keys = [
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+        (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"),
+    ]
+    for rk, kp in wv2_keys:
+        v = _reg_read_str(rk, kp, "pv", "")
+        if v and v != "0.0.0.0":
+            wv2_ver = v
+            break
+    wv2_ok = bool(wv2_ver)
+    results.append({
+        "id": "webview2",
+        "name": "Microsoft Edge WebView2 Runtime (Win7 v109)",
+        "plain_name": "WebView2 Runtime (Needed for Epic Games Launcher & Modern Apps)",
+        "status": "PASS" if wv2_ok else "FAIL",
+        "detail": (
+            f"Installed (v{wv2_ver})."
+            if wv2_ok
+            else "Missing! Required by Epic Games Launcher & modern apps (auto-installs Win7 v109 .exe — no CAB needed)."
+        ),
+        "fix_id": None if wv2_ok else "webview2_win7",
+        "action_id": None if wv2_ok else "webview2_win7",
+    })
+
     # 12. Media Feature Pack (only flagged if N/KN or mfplat.dll missing)
     mfplat_ok = os.path.isfile(os.path.join(sys32, "mfplat.dll"))
     if profile["is_n_edition"] or not mfplat_ok:
