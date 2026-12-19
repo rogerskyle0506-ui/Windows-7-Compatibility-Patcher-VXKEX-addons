@@ -1,15 +1,38 @@
 import os
 import sys
+import tempfile
+import traceback
+import faulthandler
+
+# Prevent OpenSSL 1.1.1 AVX/AVX2 illegal-instruction crashes on Windows 7 CPUs
+os.environ.setdefault("OPENSSL_ia32cap", "~0x200000200000000")
+
+# Always log native C crashes & startup progress so the app can NEVER fail silently
+_LOG_PATH = os.path.join(tempfile.gettempdir(), "RabbitsWin7Patcher_startup.log")
+try:
+    _FAULT_FILE = open(_LOG_PATH, "w", encoding="utf-8")
+    faulthandler.enable(file=_FAULT_FILE, all_threads=True)
+    _FAULT_FILE.write("Starting RabbitsWin7UniversalRevivalPatcher...\n")
+    _FAULT_FILE.flush()
+except Exception:
+    _FAULT_FILE = None
+
+
+def _trace(step):
+    if _FAULT_FILE:
+        try:
+            _FAULT_FILE.write(f"[BOOT] {step}\n")
+            _FAULT_FILE.flush()
+        except Exception:
+            pass
+
 import time
 import threading
 import webbrowser
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-try:
-    import ssl
-except Exception:
-    ssl = None
+_trace("Core stdlib + tkinter loaded")
 
 from fix_engine import FixEngine
 from win7_health import (
@@ -1000,7 +1023,11 @@ class MainRevivalApp(ttk.Frame):
         self.vxkex_panel.pack(fill="both", expand=True)
 
     def _build_tls_tab(self):
-        ssl_txt = ssl.OPENSSL_VERSION if ssl else "SSL unavailable"
+        try:
+            import ssl as _ssl_mod
+            ssl_txt = _ssl_mod.OPENSSL_VERSION
+        except Exception as _e:
+            ssl_txt = f"SSL fallback ({_e})"
         ttk.Label(
             self.tab_tls,
             text=f"Modern Internet Bridge ({ssl_txt}) — Helps older Windows 7 programs connect to modern HTTPS websites.",
@@ -1184,15 +1211,34 @@ class RabbitsRevivalShell:
 
 
 def main():
-    force_setup = "--setup" in sys.argv
-    initial = None
-    for arg in sys.argv[1:]:
-        if not arg.startswith("-") and os.path.isfile(arg):
-            initial = arg
-            break
-    root = tk.Tk()
-    RabbitsRevivalShell(root, initial_scan_file=initial, force_setup=force_setup)
-    root.mainloop()
+    try:
+        _trace("Entered main()")
+        force_setup = "--setup" in sys.argv
+        initial = None
+        for arg in sys.argv[1:]:
+            if not arg.startswith("-") and os.path.isfile(arg):
+                initial = arg
+                break
+        _trace("Creating Tk root window")
+        root = tk.Tk()
+        _trace("Initializing RabbitsRevivalShell")
+        RabbitsRevivalShell(root, initial_scan_file=initial, force_setup=force_setup)
+        _trace("Entering Tk mainloop")
+        root.mainloop()
+    except Exception as exc:
+        err = traceback.format_exc()
+        _trace("UNHANDLED EXCEPTION:\n" + err)
+        try:
+            import ctypes
+            ctypes.windll.user32.MessageBoxW(
+                0,
+                f"Startup error:\n\n{exc}\n\nFull log saved to:\n{_LOG_PATH}",
+                "Rabbit's Win7 Revival Patcher Error",
+                0x10,
+            )
+        except Exception:
+            pass
+        raise
 
 
 if __name__ == "__main__":
