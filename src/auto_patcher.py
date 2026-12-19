@@ -9,6 +9,7 @@ Automated Windows 7 Revival Patcher Engine + Self-Installer (Python 3.7 compatib
 import os
 import sys
 import json
+import re
 import time
 import shutil
 import zipfile
@@ -33,7 +34,7 @@ from win7_health import (
     create_restore_point,
 )
 
-USER_AGENT = "Rabbits-Win7-Universal-Revival-Patcher/4.0"
+USER_AGENT = "Rabbits-Win7-Universal-Revival-Patcher/5.0"
 APP_EXE_NAME = "RabbitsWin7UniversalRevivalPatcher.exe"
 
 
@@ -341,41 +342,88 @@ PATCH_CATALOG = {
         ),
         "tech_desc": "Downloads latest matching x64/x86 r3dfox installer .exe from github.com/Eclipse-Community/r3dfox.",
     },
+    "webview2_win7": {
+        "id": "webview2_win7",
+        "title": "Microsoft Edge WebView2 Runtime (Win7 v109 — Needed for Epic Games Launcher)",
+        "category": "Essential App Libraries",
+        "mode": "direct_arch_exe",
+        "urls_x64": [
+            "https://github.com/westinyang/WebView2RuntimeArchive/releases/download/109.0.1518.78/MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+            "https://github.com/aedancullen/webview2-evergreen-standalone-installer-archive/releases/download/109.0.1518.78/MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+            "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+        ],
+        "urls_x86": [
+            "https://github.com/westinyang/WebView2RuntimeArchive/releases/download/109.0.1518.78/MicrosoftEdgeWebView2RuntimeInstallerX86.exe",
+            "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+        ],
+        "filename_x64": "MicrosoftEdgeWebView2RuntimeInstallerX64.exe",
+        "filename_x86": "MicrosoftEdgeWebView2RuntimeInstallerX86.exe",
+        "install_args": ["/silent", "/install"],
+        "fallback_url": "https://github.com/westinyang/WebView2RuntimeArchive/releases/tag/109.0.1518.78",
+        "plain_desc": (
+            "Installs the final official Windows 7 Microsoft Edge WebView2 Runtime (v109) "
+            "using the real Microsoft .EXE installer — fixes Epic Games Launcher without messing with CAB files!"
+        ),
+        "tech_desc": "Downloads Microsoft-signed WebView2 v109 standalone installer (or official Evergreen Bootstrapper) and runs /silent /install.",
+    },
     "kb4490628": {
         "id": "kb4490628",
         "title": "Windows Update Helper Patch (Microsoft KB4490628)",
         "category": "Microsoft Update",
-        "mode": "ms_catalog",
+        "mode": "direct_msu",
         "kb": "KB4490628",
-        "plain_desc": "Prepares Windows 7 so newer security & app-trust updates install cleanly.",
-        "tech_desc": "Opens Microsoft Update Catalog for KB4490628 (matching x64/x86) and auto-installs the .msu once downloaded.",
+        "urls_x64": [
+            "https://catalog.s.download.windowsupdate.com/d/msdownload/update/software/secu/2019/03/windows6.1-kb4490628-x64_d3de52d6987f7c8bdc2c015dca69eac96047c76e.msu",
+            "https://catalog.s.download.windowsupdate.com/c/msdownload/update/software/secu/2019/03/windows6.1-kb4490628-x64_d3de52d6987f7c8bdc2c015dca69eac96047c76e.msu",
+        ],
+        "urls_x86": [
+            "https://catalog.s.download.windowsupdate.com/d/msdownload/update/software/secu/2019/03/windows6.1-kb4490628-x86_3cdb3df55b9cd7ef7fcb24fc4e237ea287ad0992.msu",
+            "https://catalog.s.download.windowsupdate.com/c/msdownload/update/software/secu/2019/03/windows6.1-kb4490628-x86_3cdb3df55b9cd7ef7fcb24fc4e237ea287ad0992.msu",
+        ],
+        "plain_desc": "Automatically fetches Microsoft KB4490628 live from Microsoft Update Catalog and installs it via DISM.",
+        "tech_desc": "Downloads Windows6.1-KB4490628 .msu via live Microsoft Update Catalog lookup + DISM /Online /Add-Package.",
     },
     "kb4474419": {
         "id": "kb4474419",
         "title": "Modern Installer & Driver Trust Patch (Microsoft KB4474419)",
         "category": "Microsoft Update",
-        "mode": "ms_catalog",
+        "mode": "direct_msu",
         "kb": "KB4474419",
-        "plain_desc": "Lets Windows 7 accept modern SHA-256 signed setups, drivers, and updates without signature errors.",
-        "tech_desc": "Opens Microsoft Update Catalog for KB4474419 (SHA-2) and auto-installs the .msu once downloaded.",
+        "urls_x64": [
+            "https://catalog.s.download.windowsupdate.com/c/msdownload/update/software/secu/2019/09/windows6.1-kb4474419-v3-x64_b5614c6cea5cb4e198717789633dca16308ef79c.msu",
+            "https://catalog.s.download.windowsupdate.com/d/msdownload/update/software/secu/2019/09/windows6.1-kb4474419-v3-x64_b5614c6cea5cb4e198717789633dca16308ef79c.msu",
+        ],
+        "urls_x86": [
+            "https://catalog.s.download.windowsupdate.com/c/msdownload/update/software/secu/2019/09/windows6.1-kb4474419-v3-x86_0f687d50402790f340087c576886501b3223bec6.msu",
+            "https://catalog.s.download.windowsupdate.com/d/msdownload/update/software/secu/2019/09/windows6.1-kb4474419-v3-x86_0f687d50402790f340087c576886501b3223bec6.msu",
+        ],
+        "plain_desc": "Automatically fetches Microsoft KB4474419 live from Microsoft Update Catalog so Windows 7 trusts modern SHA-256 installers & drivers.",
+        "tech_desc": "Downloads Windows6.1-KB4474419-v3 .msu via live Microsoft Update Catalog lookup + DISM /Online /Add-Package.",
     },
     "kb3063858": {
         "id": "kb3063858",
         "title": "Modern App Loader Patch (Microsoft KB3063858)",
         "category": "Microsoft Update",
-        "mode": "ms_catalog",
+        "mode": "direct_msu",
         "kb": "KB3063858",
-        "plain_desc": "Fixes 'The parameter is incorrect' (Error 87) and lets modern apps and VxKex load DLLs cleanly.",
-        "tech_desc": "Opens Microsoft Update Catalog for KB3063858 (fallback KB3126587) and auto-installs the .msu once downloaded.",
+        "fallback_kbs": ["KB3126587", "KB2533623"],
+        "urls_x64": [],
+        "urls_x86": [],
+        "plain_desc": "Automatically looks up live Microsoft KB3063858 (or KB3126587) from Microsoft Update Catalog and installs it — fixes Error 87 & VxKex.",
+        "tech_desc": "Queries live Microsoft Update Catalog for KB3063858 / KB3126587 .msu and installs via DISM /Online /Add-Package.",
     },
     "kb4019990": {
         "id": "kb4019990",
         "title": "Modern Graphics Shader Patch (Microsoft KB4019990)",
         "category": "Microsoft Update",
-        "mode": "ms_catalog",
+        "mode": "direct_msu",
         "kb": "KB4019990",
-        "plain_desc": "Installs official d3dcompiler_47.dll needed by modern browsers, Electron apps, OBS, and games.",
-        "tech_desc": "Opens Microsoft Update Catalog for KB4019990 and auto-installs the .msu once downloaded.",
+        "urls_x64": [],
+        "urls_x86": [
+            "https://catalog.s.download.windowsupdate.com/d/msdownload/update/software/updt/2017/05/windows6.1-kb4019990-x86_1365fb557d5e5917cbf59b507eac066ad89ea3f7.msu",
+        ],
+        "plain_desc": "Automatically fetches official d3dcompiler_47.dll (KB4019990) live from Microsoft Update Catalog and installs it via DISM.",
+        "tech_desc": "Queries live Microsoft Update Catalog for Windows6.1-KB4019990 .msu and installs via DISM /Online /Add-Package.",
     },
     "media_pack": {
         "id": "media_pack",
@@ -390,7 +438,11 @@ PATCH_CATALOG = {
 
 
 def build_patch_plan(health_results):
-    """Turn a deep system scan into a clean, prioritized list of fixes needed."""
+    """
+    Turn a deep system scan into a clean, zero-404 ordered patch plan:
+    - If core Windows 7 KBs are missing, puts Legacy Update FIRST (safest official Win7 OS updater)
+      while still listing individual KBs (fetched live from Microsoft Update Catalog) right below.
+    """
     plan = []
     seen = set()
 
@@ -402,6 +454,18 @@ def build_patch_plan(health_results):
         item["reason"] = reason
         item["priority"] = priority
         plan.append(item)
+
+    core_kb_ids = {"os_sp1", "kb4490628", "kb4474419", "kb3063858", "kb4019990"}
+    missing_core_kbs = [
+        r for r in health_results
+        if r.get("id") in core_kb_ids and r.get("status") in ("FAIL", "WARN")
+    ]
+    if missing_core_kbs:
+        add_action(
+            "legacy_update",
+            "Recommended first step: automatically installs all missing Windows 7 OS updates & certificates in the exact right order.",
+            priority="Important",
+        )
 
     need_certs = False
     for row in health_results:
@@ -445,6 +509,93 @@ def _pick_github_asset(assets, keywords, exclude_keywords, arch_aware=False):
             best_score = score
             best = a
     return best
+
+
+def resolve_ms_catalog_msu_urls(kb_number, is_64bit, log_cb=None):
+    """
+    Dynamically query Microsoft Update Catalog (Search.aspx -> DownloadDialog.aspx)
+    to retrieve live HTTPS https://catalog.s.download.windowsupdate.com/.../*.msu URLs
+    so individual KB downloads never break from retired Microsoft links.
+    """
+    def log(msg):
+        if callable(log_cb):
+            log_cb(msg)
+
+    requests, certifi = _get_http_libs()
+    arch_tok = "x64" if is_64bit else "x86"
+    headers = {"User-Agent": USER_AGENT}
+    search_url = f"https://www.catalog.update.microsoft.com/Search.aspx?q={kb_number}+Windows+7"
+    log(f"  [CATALOG] Looking up live Microsoft Update Catalog link for {kb_number} ({arch_tok})...")
+
+    try:
+        resp = requests.get(search_url, headers=headers, verify=certifi.where(), timeout=25)
+        resp.raise_for_status()
+        html = resp.text
+
+        # Find rows linking each GUID to its title so we pick Windows 7 x64 vs x86 accurately
+        # Rows look like: <a id="GUID_link" ...>Title text</a>
+        matches = re.findall(
+            r'id="([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})_link"[^>]*>([^<]+)<',
+            html,
+        )
+        scored_guids = []
+        for guid, title in matches:
+            tl = title.lower()
+            if "windows 7" not in tl:
+                continue
+            if "server" in tl and "windows 7" not in tl:
+                continue
+            score = 0
+            if is_64bit:
+                if "x64" in tl or "64-bit" in tl:
+                    score += 20
+                elif "x86" in tl or "32-bit" in tl:
+                    score -= 30
+            else:
+                if "x86" in tl or "32-bit" in tl:
+                    score += 20
+                elif "x64" in tl or "64-bit" in tl:
+                    score -= 30
+                else:
+                    # Microsoft often omits "x86" on 32-bit Win7 catalog titles ("for Windows 7 (KB...)")
+                    score += 10
+            if "embedded" in tl:
+                score -= 5
+            if score > 0:
+                scored_guids.append((score, guid, title.strip()))
+
+        scored_guids.sort(key=lambda x: x[0], reverse=True)
+        found_urls = []
+        seen_urls = set()
+
+        for _score, guid, title in scored_guids[:3]:
+            payload = json.dumps([{"size": 0, "languages": "", "uidInfo": guid, "updateID": guid}])
+            dl_resp = requests.post(
+                "https://www.catalog.update.microsoft.com/DownloadDialog.aspx",
+                data={"updateIDs": payload},
+                headers=headers,
+                verify=certifi.where(),
+                timeout=25,
+            )
+            dl_resp.raise_for_status()
+            raw_urls = re.findall(r'''https?://[^\s'"<>]+?\.msu''', dl_resp.text, flags=re.IGNORECASE)
+            for u in raw_urls:
+                # Prefer HTTPS catalog.s.download.windowsupdate.com
+                if u.lower().startswith("http://download.windowsupdate.com/"):
+                    u_https = "https://catalog.s.download.windowsupdate.com/" + u[len("http://download.windowsupdate.com/"):]
+                    if u_https not in seen_urls:
+                        seen_urls.add(u_https)
+                        found_urls.append(u_https)
+                if u not in seen_urls:
+                    seen_urls.add(u)
+                    found_urls.append(u)
+            if found_urls:
+                log(f"  [CATALOG] Found live link for: {title}")
+                break
+        return found_urls
+    except Exception as e:
+        log(f"  [WARN] Live catalog lookup failed for {kb_number}: {e}")
+        return []
 
 
 def download_file_stream(url, dest_path, log_cb=None, progress_cb=None):
@@ -576,12 +727,76 @@ def run_patch_action(action_id, log_cb=None, progress_cb=None, auto_launch=True)
                 webbrowser.open(item["fallback_url"])
             return False, f"DirectX download failed ({e}). Opened official Microsoft page."
 
+    if mode == "direct_arch_exe":
+        x64 = is_os_64bit()
+        urls = item["urls_x64"] if x64 else item["urls_x86"]
+        fname = item["filename_x64"] if x64 else item["filename_x86"]
+        dest = os.path.join(cache_dir, fname)
+        last_err = None
+        for u in urls:
+            try:
+                log(f"  [NET] Downloading {fname} ({'64-bit' if x64 else '32-bit'})...")
+                download_file_stream(u, dest, log_cb=log, progress_cb=progress_cb)
+                return _launch_downloaded_package(dest, item.get("install_args", []), log_cb=log, auto_launch=auto_launch, wait_exe=True)
+            except Exception as e:
+                last_err = e
+                log(f"  [WARN] Download attempt failed ({e}), trying fallback...")
+        if item.get("fallback_url"):
+            webbrowser.open(item["fallback_url"])
+        return False, f"Direct download failed ({last_err}). Opened official archive page instead."
+
+    if mode == "direct_msu":
+        x64 = is_os_64bit()
+        kb = item["kb"]
+        arch_hint = "x64" if x64 else "x86"
+        static_urls = list(item["urls_x64"] if x64 else item["urls_x86"])
+        dest = os.path.join(cache_dir, f"Windows6.1-{kb}-{arch_hint}.msu")
+        downloaded_ok = False
+        last_err = None
+
+        # 1. Try verified catalog.s.download.windowsupdate.com CDN links first
+        for u in static_urls:
+            try:
+                log(f"  [NET] Downloading official Microsoft {kb} ({arch_hint}) directly...")
+                download_file_stream(u, dest, log_cb=log, progress_cb=progress_cb)
+                downloaded_ok = True
+                break
+            except Exception as e:
+                last_err = e
+                log(f"  [WARN] Direct mirror skipped ({e}); resolving live Microsoft Update Catalog link...")
+
+        # 2. Live Microsoft Update Catalog dynamic lookup (eliminates 404s!)
+        if not downloaded_ok:
+            kbs_to_try = [kb] + list(item.get("fallback_kbs", []))
+            for try_kb in kbs_to_try:
+                live_urls = resolve_ms_catalog_msu_urls(try_kb, x64, log_cb=log)
+                for u in live_urls:
+                    try:
+                        dest = os.path.join(cache_dir, f"Windows6.1-{try_kb}-{arch_hint}.msu")
+                        log(f"  [NET] Downloading {try_kb} ({arch_hint}) from live Microsoft catalog...")
+                        download_file_stream(u, dest, log_cb=log, progress_cb=progress_cb)
+                        downloaded_ok = True
+                        break
+                    except Exception as e:
+                        last_err = e
+                        log(f"  [WARN] Mirror failed ({e}), trying next...")
+                if downloaded_ok:
+                    break
+
+        if downloaded_ok:
+            return install_msu_file(dest, log_cb=log)
+
+        # 3. Last-resort fallback: recommend Legacy Update + open Microsoft Update Catalog
+        url = f"https://www.catalog.update.microsoft.com/Search.aspx?q={kb}+Windows+7+{arch_hint}"
+        log(f"  [WARN] Could not auto-fetch {kb} ({last_err}). Opening Microsoft Update Catalog (or run Legacy Update #1).")
+        webbrowser.open(url)
+        return False, f"Could not auto-fetch {kb}. Run Legacy Update (#1) or download from the opened catalog tab."
+
     if mode == "ms_catalog":
         kb = item["kb"]
         arch_hint = "x64" if is_os_64bit() else "x86"
         url = f"https://www.catalog.update.microsoft.com/Search.aspx?q={kb}+Windows+7+{arch_hint}"
         log(f"  [WEB] Opening Microsoft Update Catalog for {kb} ({arch_hint})...")
-        log(f"  [TIP] Click Download for Windows 7 ({arch_hint}). We're watching Downloads and will auto-install it once it finishes!")
         webbrowser.open(url)
         return True, f"Opened Microsoft Update Catalog for {kb} ({arch_hint})."
 
@@ -592,7 +807,37 @@ def run_patch_action(action_id, log_cb=None, progress_cb=None, auto_launch=True)
     return False, f"Unsupported mode: {mode}"
 
 
-def _launch_downloaded_package(file_path, install_args, log_cb=None, auto_launch=True):
+def _no_window_flags():
+    return getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0
+
+
+def _run_streamed_cmd(cmd, log_cb=None, timeout=600):
+    """Run a Windows CLI tool (DISM / expand) hidden and stream real-time lines to Activity Feed."""
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
+        creationflags=_no_window_flags(),
+    )
+    out_lines = []
+    start_t = time.time()
+    for raw_line in iter(proc.stdout.readline, ""):
+        clean = raw_line.replace("\r", "").strip()
+        if clean:
+            out_lines.append(clean)
+            if callable(log_cb) and not clean.startswith("Deployment Image Servicing"):
+                log_cb(f"    {clean}")
+        if time.time() - start_t > timeout:
+            proc.kill()
+            return -1, "\n".join(out_lines) + "\nTimed out."
+    proc.stdout.close()
+    rc = proc.wait()
+    return rc, "\n".join(out_lines)
+
+
+def _launch_downloaded_package(file_path, install_args, log_cb=None, auto_launch=True, wait_exe=False):
     def log(msg):
         if callable(log_cb):
             log_cb(msg)
@@ -626,9 +871,19 @@ def _launch_downloaded_package(file_path, install_args, log_cb=None, auto_launch
     if low.endswith(".msu"):
         return install_msu_file(file_path, log_cb=log)
 
+    if low.endswith(".cab"):
+        return install_cab_file(file_path, log_cb=log)
+
     if low.endswith(".exe"):
         cmd = [file_path] + list(install_args or [])
-        log(f"  [RUN] Starting installer automatically: {os.path.basename(file_path)}")
+        log(f"  [RUN] Installing {os.path.basename(file_path)} ...")
+        if wait_exe and install_args:
+            res = subprocess.run(cmd, cwd=os.path.dirname(file_path), timeout=420)
+            if res.returncode in (0, 3010):
+                return True, f"Installed {os.path.basename(file_path)} cleanly!"
+            log(f"  [INFO] Silent installer returned code {res.returncode}; opening interactive installer...")
+            subprocess.Popen([file_path], cwd=os.path.dirname(file_path))
+            return True, f"Opened {os.path.basename(file_path)} installer window."
         subprocess.Popen(cmd, cwd=os.path.dirname(file_path))
         return True, f"Started {os.path.basename(file_path)}!"
 
@@ -636,31 +891,138 @@ def _launch_downloaded_package(file_path, install_args, log_cb=None, auto_launch
     return True, f"Opened {os.path.basename(file_path)}."
 
 
-def install_msu_file(msu_path, log_cb=None):
+def install_cab_file(cab_path, log_cb=None):
+    """
+    Smart Windows 7 .CAB installer:
+    - If it's a Windows Update CBS package (contains update.mum) -> installs via DISM with live progress.
+    - If it's a Microsoft Edge WebView2 Fixed Version .CAB -> explains clearly and installs WebView2 v109 .EXE!
+    """
     def log(msg):
         if callable(log_cb):
             log_cb(msg)
 
     if os.name != "nt":
-        return False, "wusa.exe only runs on Windows."
+        return False, "CAB installation only runs on Windows."
     if not is_admin():
-        return False, "Administrator permission is required to install Microsoft updates."
+        return False, "Administrator permission is required to install .CAB updates."
 
-    log(f"  [UPDATE] Installing Microsoft Update: {os.path.basename(msu_path)} ...")
+    fname = os.path.basename(cab_path)
+    windir = os.environ.get("WINDIR", r"C:\Windows")
+    expand_exe = os.path.join(windir, "System32", "expand.exe")
+    dism_exe = os.path.join(windir, "System32", "dism.exe")
+
+    # Peek inside CAB file list to distinguish Windows Update CBS CAB vs WebView2 Fixed Runtime CAB
+    is_webview_cab = "webview2" in fname.lower() or "edge" in fname.lower()
+    has_mum = False
     try:
-        res = subprocess.run(["wusa.exe", msu_path, "/norestart"], timeout=600)
-        if res.returncode == 0:
-            log(f"  [OK] {os.path.basename(msu_path)} installed!")
-            return True, f"Installed {os.path.basename(msu_path)}!"
-        if res.returncode == 3010:
-            log(f"  [OK] {os.path.basename(msu_path)} installed (restart when ready).")
-            return True, f"Installed {os.path.basename(msu_path)} (restart needed)."
-        if res.returncode == 2359302:
-            log(f"  [INFO] {os.path.basename(msu_path)} is already installed on this PC.")
-            return True, f"{os.path.basename(msu_path)} is already installed."
-        return False, f"Windows Update Installer returned code {res.returncode} (may already be replaced by a newer update)."
+        peek = subprocess.run(
+            [expand_exe, "-D", cab_path],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=30,
+            creationflags=_no_window_flags(),
+        )
+        listing = (peek.stdout or "").lower()
+        if "update.mum" in listing:
+            has_mum = True
+        if "msedgewebview2.exe" in listing or "webview2" in listing:
+            is_webview_cab = True
+    except Exception:
+        pass
+
+    if is_webview_cab and not has_mum:
+        log(f"  [INFO] {fname} is a WebView2 Fixed-Version archive (not a standard Windows Update CAB).")
+        log("  [RUN] Automatically switching to the official Windows 7 WebView2 v109 .EXE installer instead...")
+        return run_patch_action("webview2_win7", log_cb=log)
+
+    log(f"  [DISM] Installing Windows Update package: {fname} ...")
+    rc, output = _run_streamed_cmd(
+        [dism_exe, "/Online", "/Add-Package", f"/PackagePath:{cab_path}", "/NoRestart"],
+        log_cb=log,
+        timeout=600,
+    )
+    if rc == 0:
+        return True, f"Installed {fname} cleanly!"
+    if rc == 3010:
+        return True, f"Installed {fname} (restart Windows 7 when finished)."
+    if "already installed" in output.lower() or rc == 0x800F081E:
+        return True, f"{fname} is already installed or superseded on this PC."
+    return False, f"DISM returned code {rc} for {fname}. Check the Activity Feed above for details."
+
+
+def install_msu_file(msu_path, log_cb=None):
+    """
+    Bulletproof Windows 7 .MSU installer:
+    1. Unpacks the inner .CAB via expand.exe and installs with DISM (/Online /Add-Package)
+       — works even when Windows Update service (wuauserv) is broken/stopped, with live % progress!
+    2. Falls back to C:\Windows\System32\wusa.exe interactively if DISM doesn't apply.
+    """
+    import tempfile
+
+    def log(msg):
+        if callable(log_cb):
+            log_cb(msg)
+
+    if os.name != "nt":
+        return False, "Microsoft Update installation only runs on Windows."
+    if not is_admin():
+        return False, "Administrator permission is required. Right-click the patcher and Run as Administrator."
+
+    fname = os.path.basename(msu_path)
+    windir = os.environ.get("WINDIR", r"C:\Windows")
+    expand_exe = os.path.join(windir, "System32", "expand.exe")
+    dism_exe = os.path.join(windir, "System32", "dism.exe")
+    wusa_exe = os.path.join(windir, "System32", "wusa.exe")
+
+    log(f"  [UPDATE] Unpacking {fname} to install directly via Windows DISM (bypasses stuck Windows Update)...")
+    tmp_dir = tempfile.mkdtemp(prefix="rabbit_msu_")
+    try:
+        rc_exp, _ = _run_streamed_cmd([expand_exe, "-F:*", msu_path, tmp_dir], log_cb=None, timeout=180)
+        cabs = []
+        if rc_exp == 0:
+            for fn in sorted(os.listdir(tmp_dir)):
+                low = fn.lower()
+                if low.endswith(".cab") and "wsusscan" not in low:
+                    cabs.append(os.path.join(tmp_dir, fn))
+
+        if cabs:
+            all_ok = True
+            needs_reboot = False
+            for cab in cabs:
+                log(f"  [DISM] Applying {os.path.basename(cab)} ...")
+                rc_d, out_d = _run_streamed_cmd(
+                    [dism_exe, "/Online", "/Add-Package", f"/PackagePath:{cab}", "/NoRestart"],
+                    log_cb=log,
+                    timeout=600,
+                )
+                if rc_d == 3010:
+                    needs_reboot = True
+                elif rc_d != 0:
+                    if "not applicable" in out_d.lower() or "already installed" in out_d.lower():
+                        log(f"  [INFO] {os.path.basename(cab)} is already installed or superseded.")
+                    else:
+                        all_ok = False
+                        log(f"  [WARN] DISM code {rc_d} on {os.path.basename(cab)} — trying wusa.exe fallback...")
+            if all_ok:
+                msg = f"Installed {fname} cleanly!" + (" (Restart Windows 7 when ready.)" if needs_reboot else "")
+                log(f"  [OK] {msg}")
+                return True, msg
     except Exception as e:
-        return False, f"Could not run Windows Update Installer: {e}"
+        log(f"  [WARN] DISM unpack error ({e}) — switching to Windows Update Standalone Installer...")
+    finally:
+        try:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        except Exception:
+            pass
+
+    # Fallback: launch real visible wusa.exe so the user sees the official Windows Update popup
+    try:
+        log(f"  [WUSA] Launching Windows Update Standalone Installer for {fname}...")
+        subprocess.Popen([wusa_exe, msu_path, "/norestart"])
+        return True, f"Opened Windows Update Installer window for {fname} — follow the on-screen prompt."
+    except Exception as e:
+        return False, f"Could not launch wusa.exe: {e}"
 
 
 def inject_stub_dll(target_exe_path, dll_name, is_64bit, log_cb=None):
@@ -714,7 +1076,7 @@ class DownloadsWatcher:
         self._thread = threading.Thread(target=self._loop, args=(dl_dir,), daemon=True)
         self._thread.start()
         if callable(self.log_cb):
-            self.log_cb(f"[WATCH] Watching {dl_dir} — any Microsoft .msu patch you download will install automatically!")
+            self.log_cb(f"[WATCH] Watching {dl_dir} — any Microsoft .msu or .cab update you download will install automatically!")
 
     def stop(self):
         self._stop_event.set()
@@ -728,7 +1090,7 @@ class DownloadsWatcher:
                     current = set(os.listdir(dl_dir))
                     for fn in sorted(current - self._seen):
                         low = fn.lower()
-                        if low.endswith(".msu") and not low.endswith(".part") and not low.endswith(".crdownload"):
+                        if (low.endswith(".msu") or low.endswith(".cab")) and not low.endswith(".part") and not low.endswith(".crdownload"):
                             full = os.path.join(dl_dir, fn)
                             if self._wait_until_ready(full):
                                 self._seen.add(fn)
