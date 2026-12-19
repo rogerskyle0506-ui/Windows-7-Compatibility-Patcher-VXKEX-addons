@@ -1,11 +1,66 @@
-- name: Unzip and Update Repository Content
-  # You may pin to the exact commit or the version.
-  # uses: moehami/unzip-and-update-action@b81732593aa0a7be63d817283f37dc1687c12fdf
-  uses: moehami/unzip-and-update-action@Unzip
-  with:
-    # Path to the zip file to extract, relative to the repository root.
-    zip_file_path: 
-    # Comma-separated list of directories to remove before moving new content (e.g., css,en,fonts,js).
-    target_directories_to_clean: # optional, default is 
-    # If the zip extracts to a subfolder (e.g., zip contains "project_root/index.html"), specify "project_root".
-    extracted_subfolder: # optional, default is 
+name: Replace repository contents from ZIP
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '*.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  replace-repository:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Replace repository contents with ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          zip_file="win7-vxkex-toolkit-v2.zip"
+          if [[ ! -f "$zip_file" ]]; then
+            echo "No $zip_file found; nothing to do."
+            exit 0
+          fi
+
+          stage_dir="$(mktemp -d)"
+          trap 'rm -rf "$stage_dir"' EXIT
+
+          python3 - "$zip_file" "$stage_dir" <<'PY'
+          import sys
+          from pathlib import PurePosixPath
+          from zipfile import ZipFile
+
+          archive_path, destination = sys.argv[1:]
+          with ZipFile(archive_path) as archive:
+              members = []
+              for member in archive.infolist():
+                  path = PurePosixPath(member.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe path in ZIP: {member.filename}")
+                  if ".git" in path.parts:
+                      continue
+                  members.append(member)
+              archive.extractall(destination, members)
+          PY
+
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
+          cp -a "$stage_dir"/. .
+          rm -f -- "$zip_file"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "ZIP contents produced no repository changes."
+            exit 0
+          fi
+          git commit -m "Replace repository contents from ZIP"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
