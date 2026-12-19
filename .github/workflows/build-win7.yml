@@ -1,72 +1,80 @@
-name: Replace repository contents from ZIP
+name: Build Win7 Revival & VxKex Toolkit v2
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - '*.zip'
+    branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  replace-repository:
-    runs-on: ubuntu-latest
+  build:
+    runs-on: windows-2022
+
     steps:
-      - name: Check out repository
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Python 3.8.10 (Windows 7 SP1 compatible)
+        uses: actions/setup-python@v5
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          python-version: '3.8.10'
 
-      - name: Replace repository contents with ZIP
-        shell: bash
+      - name: Install Python dependencies
         run: |
-          set -euo pipefail
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller==5.13.2
 
-          zip_file="win7-vxkex-toolkit-v2.zip"
-          if [[ ! -f "$zip_file" ]]; then
-            echo "No $zip_file found; nothing to do."
-            exit 0
-          fi
+      - name: Build standalone Windows 7 EXEs
+        shell: cmd
+        run: |
+          pyinstaller --onefile --windowed --uac-admin --paths src --paths stub --add-data "data\fix_database.json;data" --collect-data certifi --name Win7RevivalHub src\toolkit_hub.py
+          pyinstaller --onefile --windowed --paths src --paths stub --add-data "data\fix_database.json;data" --name DllTriage src\dll_triage.py
+          pyinstaller --onefile --windowed --uac-admin --paths src --name VxKexManager src\vxkex_manager.py
+          pyinstaller --onefile --paths src --collect-data certifi --name TlsSidekick src\tls_sidekick.py
 
-          workflow_file=".github/workflows/build-win7.yml"
-          stage_dir="$(mktemp -d)"
-          workflow_backup="$(mktemp)"
-          trap 'rm -rf "$stage_dir"; rm -f "$workflow_backup"' EXIT
-          cp "$workflow_file" "$workflow_backup"
+      - name: Setup MSVC x64 compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
 
-          python3 - "$zip_file" "$stage_dir" <<'PY'
-          import sys
-          from pathlib import PurePosixPath
-          from zipfile import ZipFile
+      - name: Compile 64-bit Stub Shim DLL
+        shell: cmd
+        run: |
+          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_x64.obj /Fe:dist\stub_shim_x64.dll
 
-          archive_path, destination = sys.argv[1:]
-          with ZipFile(archive_path) as archive:
-              members = []
-              for member in archive.infolist():
-                  path = PurePosixPath(member.filename)
-                  if path.is_absolute() or ".." in path.parts:
-                      raise SystemExit(f"Unsafe path in ZIP: {member.filename}")
-                  if ".git" in path.parts:
-                      continue
-                  members.append(member)
-              archive.extractall(destination, members)
-          PY
+      - name: Setup MSVC x86 compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
 
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +
-          cp -a "$stage_dir"/. .
-          mkdir -p "$(dirname "$workflow_file")"
-          cp "$workflow_backup" "$workflow_file"
-          rm -f -- "$zip_file"
+      - name: Compile 32-bit Stub Shim DLL
+        shell: cmd
+        run: |
+          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_x86.obj /Fe:dist\stub_shim_x86.dll
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "ZIP contents produced no repository changes."
-            exit 0
-          fi
-          git commit -m "Replace repository contents from ZIP"
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+      - name: Clean leftovers and bundle helper scripts
+        shell: cmd
+        run: |
+          if exist dist\*.exp del /q dist\*.exp
+          if exist dist\*.lib del /q dist\*.lib
+          if exist *.obj del /q *.obj
+          copy scripts\install_toolkit.bat dist\
+          copy scripts\backup_restore_point.bat dist\
+          copy scripts\enable_tls12_win7.reg dist\
+          copy README.md dist\
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Win7-VxKex-Toolkit-v2
+          path: dist/
+
+      - name: Create GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
