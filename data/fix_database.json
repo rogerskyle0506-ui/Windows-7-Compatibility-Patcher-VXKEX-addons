@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "entries": [
     {
       "id": "kb2999226_ucrt",
@@ -89,7 +89,7 @@
     },
     {
       "id": "kb3063858_adddlldir",
-      "title": "Missing AddDllDirectory / Safe DLL Loading Patch (KB3063858 / KB2533623)",
+      "title": "Missing Safe DLL Loading / AddDllDirectory Patch (KB2533623 / KB3063858 / KB3126587)",
       "severity": "critical",
       "category": "Windows 7 Core Patch",
       "match_dlls": [],
@@ -103,18 +103,33 @@
         "setdefauldlldirectories",
         "setdefaultdlldirectories",
         "kb2533623",
-        "kb3063858"
+        "kb3063858",
+        "the parameter is incorrect",
+        "error 87",
+        "kb3126587",
+        "dll load failed while importing _ssl",
+        "dll load failed while importing _tkinter",
+        "dll load failed while importing _socket"
       ],
-      "summary": "Modern apps, Python, Electron, and VxKex require AddDllDirectory in kernel32.dll, which was added to Windows 7 via KB2533623 (replaced by KB3063858).",
+      "summary": "Python 3.8+, Electron, and modern apps call LoadLibraryExW with LOAD_LIBRARY_SEARCH flags and AddDllDirectory. Without KB2533623 / KB3063858 / KB3126587, Windows 7 throws Error 87 ('The parameter is incorrect') or 'AddDllDirectory not found'.",
       "steps": [
-        "1. Download KB3063858 (for Windows 7 x64 or x86) from the Microsoft Update Catalog.",
-        "2. Install the .msu update and restart your computer.",
-        "3. Re-run the System Health scan in this toolkit to verify AddDllDirectory shows PASS."
+        "1. Download KB3063858 (for Windows 7 x64 or x86) from the Microsoft Update Catalog and install the .msu file.",
+        "2. If Windows says KB3063858 or KB2533623 is 'not applicable', install KB3126587 instead (it supersedes them on updated Win7 SP1 installs).",
+        "3. Restart Windows 7.",
+        "4. Re-run Tab 1 (Win7 Health) to verify Safe DLL Loading / AddDllDirectory shows PASS."
       ],
       "links": [
         {
           "label": "Microsoft Update Catalog - KB3063858",
           "url": "https://www.catalog.update.microsoft.com/Search.aspx?q=KB3063858"
+        },
+        {
+          "label": "Microsoft Update Catalog - KB3126587 (Fallback)",
+          "url": "https://www.catalog.update.microsoft.com/Search.aspx?q=KB3126587"
+        },
+        {
+          "label": "Microsoft Update Catalog - KB2533623 (Original)",
+          "url": "https://www.catalog.update.microsoft.com/Search.aspx?q=KB2533623"
         }
       ]
     },
@@ -428,7 +443,7 @@
       "summary": "Modern Rust, Go, Node.js, and Electron apps call ProcessPrng in bcryptprimitives.dll, which was added in Windows 10.",
       "steps": [
         "1. Enable VxKex on the app in Tab 4 (VxKex Manager) with 'Windows 10' spoof enabled (newer VxKex builds shim bcryptprimitives!ProcessPrng).",
-        "2. If your version of VxKex does not shim ProcessPrng yet, use stub_shim_x64.dll (or x86) included in this toolkit \u2014 it already implements ProcessPrng safely using Windows 7's RtlGenRandom!",
+        "2. If your version of VxKex does not shim ProcessPrng yet, use stub_shim_x64.dll (or x86) included in this toolkit — it already implements ProcessPrng safely using Windows 7's RtlGenRandom!",
         "3. Make sure you are running the latest VxKex release from GitHub."
       ],
       "links": [
@@ -662,7 +677,7 @@
     },
     {
       "id": "err_0xc000007b",
-      "title": "Error 0xc000007b \u2014 32-bit vs 64-bit DLL Mismatch (STATUS_INVALID_IMAGE_FORMAT)",
+      "title": "Error 0xc000007b — 32-bit vs 64-bit DLL Mismatch (STATUS_INVALID_IMAGE_FORMAT)",
       "severity": "critical",
       "category": "Windows Error Codes",
       "match_dlls": [],
@@ -675,7 +690,7 @@
       ],
       "summary": "A 64-bit program tried to load a 32-bit DLL (or a 32-bit program tried to load a 64-bit DLL). Usually caused by manually copying DLLs from random websites or missing VC++/DirectX.",
       "steps": [
-        "1. Scan the failing .exe in Tab 2 (DLL Scanner) \u2014 it automatically checks every DLL in the app folder for 32-bit vs 64-bit mismatches!",
+        "1. Scan the failing .exe in Tab 2 (DLL Scanner) — it automatically checks every DLL in the app folder for 32-bit vs 64-bit mismatches!",
         "2. Delete any manually downloaded DLLs you dropped into the app folder, System32, or SysWOW64.",
         "3. Reinstall BOTH x86 and x64 Visual C++ 2015-2022 Redistributables.",
         "4. Run DirectX June 2010 (DXSETUP.exe) and .NET Framework 4.8."
@@ -693,7 +708,7 @@
     },
     {
       "id": "err_0xc0000142",
-      "title": "Error 0xc0000142 \u2014 DLL Initialization Failed",
+      "title": "Error 0xc0000142 — DLL Initialization Failed",
       "severity": "high",
       "category": "Windows Error Codes",
       "match_dlls": [],
@@ -718,7 +733,7 @@
     },
     {
       "id": "err_0xc0000005",
-      "title": "Error 0xc0000005 \u2014 Access Violation / Crash on Launch",
+      "title": "Error 0xc0000005 — Access Violation / Crash on Launch",
       "severity": "high",
       "category": "Windows Error Codes",
       "match_dlls": [],
@@ -729,7 +744,7 @@
         "access violation",
         "has stopped working"
       ],
-      "summary": "The app crashed trying to read/write invalid memory \u2014 often caused by an unimplemented Win10 function returning NULL, GPU driver crash, or missing Strong Spoof.",
+      "summary": "The app crashed trying to read/write invalid memory — often caused by an unimplemented Win10 function returning NULL, GPU driver crash, or missing Strong Spoof.",
       "steps": [
         "1. Scan the .exe in Tab 2 with 'Also scan DLLs in the same folder' checked to catch hidden delay-loaded Win10 APIs.",
         "2. In Tab 4 (VxKex Manager), enable BOTH 'WinVer Spoof: Windows 10' AND 'Strong Version Spoof'.",
@@ -762,9 +777,9 @@
       ],
       "summary": "Either the installer checks your OS version number, OR the .exe header has its Minimum OS Subsystem Version set to 10.0 so Windows 7 refuses to even start it.",
       "steps": [
-        "1. First scan the installer .exe in Tab 2 (DLL Scanner) \u2014 check the 'OS Subsystem Version' line.",
+        "1. First scan the installer .exe in Tab 2 (DLL Scanner) — check the 'OS Subsystem Version' line.",
         "2. If OS Subsystem is 10.0+, click 'Patch PE Subsystem to Win7 (6.01)' in Tab 2 (it automatically creates a .bak backup first!).",
-        "3. Open Tab 4 (VxKex Manager), click 'Launch Stubborn Installer (Win10 Spoof)' and pick the setup .exe \u2014 it applies Windows 10 Strong Spoof automatically.",
+        "3. Open Tab 4 (VxKex Manager), click 'Launch Stubborn Installer (Win10 Spoof)' and pick the setup .exe — it applies Windows 10 Strong Spoof automatically.",
         "4. After installation finishes, add the installed app's main .exe to Tab 4 as well."
       ],
       "links": [
@@ -802,7 +817,7 @@
     },
     {
       "id": "err_0x80070643",
-      "title": "Installer Error 0x80070643 \u2014 Fatal Error During Installation",
+      "title": "Installer Error 0x80070643 — Fatal Error During Installation",
       "severity": "high",
       "category": "Windows Error Codes",
       "match_dlls": [],
