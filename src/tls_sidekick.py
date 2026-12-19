@@ -1,11 +1,10 @@
-import ssl
+import os
+os.environ.setdefault("OPENSSL_ia32cap", "~0x200000200000000")
 import socket
 import select
 import threading
 import argparse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-import requests
-import certifi
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8899
@@ -22,6 +21,24 @@ HOP_HEADERS = {
     "upgrade",
     "content-encoding",
 }
+
+
+
+
+def _get_ssl_version():
+    try:
+        import ssl
+        return ssl.OPENSSL_VERSION
+    except Exception as e:
+        return f"Unavailable ({e})"
+
+
+def _get_ca_bundle():
+    try:
+        import certifi
+        return certifi.where()
+    except Exception as e:
+        return f"Unavailable ({e})"
 
 
 class TLSProxyHandler(BaseHTTPRequestHandler):
@@ -94,8 +111,8 @@ class TLSProxyHandler(BaseHTTPRequestHandler):
         if self.path == "/health":
             body = (
                 f"Win7 TLS 1.3 Sidekick OK\n"
-                f"OpenSSL   : {ssl.OPENSSL_VERSION}\n"
-                f"CA Bundle : {certifi.where()}\n"
+                f"OpenSSL   : {_get_ssl_version()}\n"
+                f"CA Bundle : {_get_ca_bundle()}\n"
                 f"Prefix URL: http://{self.server.server_address[0]}:{self.server.server_address[1]}/https://example.com\n"
             ).encode("utf-8")
             self.send_response(200)
@@ -129,6 +146,8 @@ class TLSProxyHandler(BaseHTTPRequestHandler):
         req_headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_HEADERS}
 
         try:
+            import requests
+            import certifi
             resp = requests.request(
                 method,
                 target_url,
@@ -207,8 +226,8 @@ def main():
     print("==============================================")
     print(" Win7 TLS 1.3 Sidekick v2.0")
     print(f" Listening : http://{args.host}:{args.port}")
-    print(f" OpenSSL   : {ssl.OPENSSL_VERSION}")
-    print(f" Certs     : {certifi.where()}")
+    print(f" OpenSSL   : {_get_ssl_version()}")
+    print(f" Certs     : {_get_ca_bundle()}")
     print(f" Test URL  : http://{args.host}:{args.port}/health")
     print(f" Proxy URL : http://{args.host}:{args.port}/https://example.com")
     print("==============================================", flush=True)
