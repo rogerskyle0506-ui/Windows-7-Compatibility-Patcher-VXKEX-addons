@@ -471,6 +471,39 @@ def run_health_checks(log_cb=None):
         "action_id": None if kex_ok else "vxkex_latest",
     })
 
+    # 11b. Modern Root Certificates Check (checks if ISRG Root X1 / DigiCert G2 trusted)
+    roots_ok = True
+    try:
+        ps_chk = (
+            "$r = Get-ChildItem Cert:\LocalMachine\Root | "
+            "Where-Object { $_.Subject -like '*ISRG Root X1*' -or $_.Subject -like '*DigiCert Global Root G2*' }; "
+            "if ($r) { 'OK' } else { 'MISSING' }"
+        )
+        r_out = subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_chk],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        if "MISSING" in (r_out.stdout or ""):
+            roots_ok = False
+    except Exception:
+        roots_ok = True
+
+    results.append({
+        "id": "root_certs",
+        "name": "Trusted Root Security Certificates",
+        "plain_name": "Modern Website & Installer Security Certificates",
+        "status": "PASS" if roots_ok else "WARN",
+        "detail": (
+            "Modern root certificates (ISRG / DigiCert G2) are trusted."
+            if roots_ok
+            else "Outdated Windows 7 certificates! Click Fix to pull fresh certificates straight from Microsoft."
+        ),
+        "fix_id": None if roots_ok else "tls12_win7",
+        "action_id": None if roots_ok else "root_certs",
+    })
+
     # 12. Media Feature Pack (only flagged if N/KN or mfplat.dll missing)
     mfplat_ok = os.path.isfile(os.path.join(sys32, "mfplat.dll"))
     if profile["is_n_edition"] or not mfplat_ok:
