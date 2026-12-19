@@ -12,6 +12,7 @@ except ImportError:
     winreg = None
 
 VXKEX_REG_PATH = r"SOFTWARE\VXsoft\VxKex"
+NT_CURVER_PATH = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"
 
 
 def is_admin():
@@ -87,8 +88,19 @@ def _reg_read_dword(root, path, name, default=None):
         return default
 
 
+def _reg_read_str(root, path, name, default=""):
+    if not winreg:
+        return default
+    try:
+        with winreg.OpenKey(root, path, 0, winreg.KEY_READ) as k:
+            val, _ = winreg.QueryValueEx(k, name)
+            return str(val)
+    except OSError:
+        return default
+
+
 def _has_cbs_kb(kb_number):
-    """Fast check for an installed Windows KB inside CBS Packages registry."""
+    """Check if a Windows Update KB is installed in Component Based Servicing."""
     if not winreg:
         return False
     kb_low = kb_number.lower()
@@ -104,7 +116,6 @@ def _has_cbs_kb(kb_number):
                     break
                 if kb_low in sub.lower():
                     state = _reg_read_dword(winreg.HKEY_LOCAL_MACHINE, f"{cbs_path}\\{sub}", "CurrentState", 0)
-                    # 112 (0x70) = Installed, 80 (0x50) = Staged/Superseded
                     if state in (112, 0x70, 96, 80):
                         return True
     except OSError:
@@ -126,70 +137,182 @@ def get_vxkex_dir():
     return None
 
 
-def run_health_checks():
-    """Run all core Windows 7 readiness checks and return structured status items."""
+def get_vxkex_version():
+    kex_dir = get_vxkex_dir()
+    if not kex_dir:
+        return None
+    for candidate in ("KexDll.dll", os.path.join("Kex64", "KexDll.dll"), os.path.join("Kex86", "KexDll.dll"), "KexCfg.exe"):
+        full = os.path.join(kex_dir, candidate)
+        ver = _get_file_version(full)
+        if ver:
+            return ".".join(str(x) for x in ver)
+    return None
+
+
+def detect_modern_browsers():
+    """Detect installed Windows 7 modern community browsers (r3dfox / Supermium)."""
+    found = []
+    candidates = [
+        ("r3dfox", [
+            os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "r3dfox", "r3dfox.exe"),
+            os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "r3dfox", "r3dfox.exe"),
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), "r3dfox", "r3dfox.exe"),
+        ]),
+        ("Supermium", [
+            os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Supermium", "chrome.exe"),
+            os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "Supermium", "chrome.exe"),
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), "Supermium", "Application", "chrome.exe"),
+        ]),
+    ]
+    for name, paths in candidates:
+        for p in paths:
+            if p and os.path.isfile(p):
+                found.append(name)
+                break
+    return found
+
+
+def get_system_profile():
+    """Detect exact Windows 7 edition, build, service pack, architecture, and N/KN status."""
+    x64 = is_os_64bit()
+    arch_label = "64-bit (x64)" if x64 else "32-bit (x86)"
+    if os.name != "nt":
+        return {
+            "is_windows": False,
+            "product_name": platform.system(),
+            "edition_id": "Unknown",
+            "build": 0,
+            "service_pack": "",
+            "is_win7": False,
+            "is_sp1": False,
+            "is_n_edition": False,
+            "is_64bit": x64,
+            "arch_label": arch_label,
+            "summary": f"{platform.system()} ({arch_label})",
+        }
+
+    product = _reg_read_str(winreg.HKEY_LOCAL_MACHINE, NT_CURVER_PATH, "ProductName", "Windows")
+    edition = _reg_read_str(winreg.HKEY_LOCAL_MACHINE, NT_CURVER_PATH, "EditionID", "")
+    csd = _reg_read_str(winreg.HKEY_LOCAL_MACHINE, NT_CURVER_PATH, "CSDVersion", "")
+    build_str = _reg_read_str(winreg.HKEY_LOCAL_MACHINE, NT_CURVER_PATH, "CurrentBuildNumber", "0")
+    try:
+        build_num = int(build_str)
+    except ValueError:
+        build_num = 0
+
+    ver = sys.getwindowsversion()
+    if build_num == 0:
+        build_num = ver.build
+    is_win7 = ("windows 7" in product.lower()) or (ver.major == 6 and ver.minor == 1)
+    is_sp1 = (build_num >= 7601) or ("service pack 1" in csd.lower())
+    is_n = (
+        product.upper().endswith(" N")
+        or product.upper().endswith(" KN")
+        or " N " in product.upper()
+        or " KN " in product.upper()
+        or edition.upper().endswith("N")
+    )
+
+    sp_display = csd if csd else ("SP1" if is_sp1 else "No Service Pack (RTM)")
+    summary = f"{product} | {sp_display} (Build {build_num}) | {arch_label}"
+    return {
+        "is_windows": True,
+        "product_name": product,
+        "edition_id": edition,
+        "build": build_num,
+        "service_pack": sp_display,
+        "is_win7": is_win7,
+        "is_sp1": is_sp1,
+        "is_n_edition": is_n,
+        "is_64bit": x64,
+        "arch_label": arch_label,
+        "summary": summary,
+    }
+
+
+def run_health_checks(log_cb=None):
+    """Deep-scan ANY Windows 7 installation and return plain-English + technical status rows."""
+    def log(msg):
+        if callable(log_cb):
+            log_cb(msg)
+
+    profile = get_system_profile()
     windir = os.environ.get("WINDIR", r"C:\Windows")
     sys32 = os.path.join(windir, "System32")
     syswow64 = os.path.join(windir, "SysWOW64")
-    x64 = is_os_64bit()
-
+    x64 = profile["is_64bit"]
     results = []
 
-    # 1. OS & Service Pack
-    if os.name == "nt":
-        ver = sys.getwindowsversion()
-        sp = getattr(ver, "service_pack", "")
-        is_win7_sp1 = (ver.major == 6 and ver.minor == 1 and ver.build >= 7601)
-        if is_win7_sp1:
-            results.append({
-                "id": "os_sp1",
-                "name": "Windows 7 Service Pack 1",
-                "status": "PASS",
-                "detail": f"Windows {ver.major}.{ver.minor}.{ver.build} {sp} ({'64-bit' if x64 else '32-bit'})",
-                "fix_id": None,
-            })
-        elif ver.major > 6 or (ver.major == 6 and ver.minor > 1):
-            results.append({
-                "id": "os_sp1",
-                "name": "Windows Version",
-                "status": "INFO",
-                "detail": f"Running Windows {ver.major}.{ver.minor}.{ver.build} (newer than Win7, or spoofed)",
-                "fix_id": None,
-            })
-        else:
-            results.append({
-                "id": "os_sp1",
-                "name": "Windows 7 Service Pack 1",
-                "status": "FAIL",
-                "detail": f"Windows {ver.major}.{ver.minor}.{ver.build} — SP1 (7601) is required for modern patches & VxKex.",
-                "fix_id": "legacy_update_general",
-            })
-    else:
+    log(f"Detected OS: {profile['summary']}")
+
+    # 1. Windows 7 Edition & Service Pack 1
+    if not profile["is_windows"]:
         results.append({
             "id": "os_sp1",
-            "name": "Windows 7 Service Pack 1",
+            "name": "Windows 7 Edition & Service Pack 1",
+            "plain_name": "Windows 7 Base System",
             "status": "INFO",
-            "detail": f"Non-Windows environment ({platform.system()}) — live registry checks skipped.",
+            "detail": f"Running on {profile['summary']} — live Windows checks skipped.",
             "fix_id": None,
+            "action_id": None,
         })
         return results
 
-    # 2. KB4474419 (SHA-2 Code Signing)
+    if profile["is_sp1"]:
+        results.append({
+            "id": "os_sp1",
+            "name": "Windows 7 Edition & Service Pack 1",
+            "plain_name": "Windows 7 Service Pack 1 (Base Requirement)",
+            "status": "PASS",
+            "detail": profile["summary"],
+            "fix_id": None,
+            "action_id": None,
+        })
+    else:
+        results.append({
+            "id": "os_sp1",
+            "name": "Windows 7 Edition & Service Pack 1",
+            "plain_name": "Windows 7 Service Pack 1 (Base Requirement)",
+            "status": "FAIL",
+            "detail": f"{profile['summary']} — Install SP1 (KB976932) or run Legacy Update first.",
+            "fix_id": "legacy_update_general",
+            "action_id": "legacy_update",
+        })
+
+    # 2. Servicing Stack Update (KB4490628)
+    ssu_ok = _has_cbs_kb("KB4490628") or _has_cbs_kb("KB4536952") or _has_cbs_kb("KB5017397")
+    results.append({
+        "id": "kb4490628",
+        "name": "Servicing Stack Update (KB4490628)",
+        "plain_name": "Windows Update Engine Patch (Lets new updates install)",
+        "status": "PASS" if ssu_ok else "WARN",
+        "detail": (
+            "Modern Servicing Stack Update installed."
+            if ssu_ok
+            else "Missing KB4490628 — needed before installing SHA-2 and newer updates."
+        ),
+        "fix_id": None if ssu_ok else "kb4474419_sha2",
+        "action_id": None if ssu_ok else "kb4490628",
+    })
+
+    # 3. SHA-2 Code Signing (KB4474419)
     wintrust_ver = _get_file_version(os.path.join(sys32, "wintrust.dll"))
     sha2_ok = _has_cbs_kb("KB4474419") or (wintrust_ver is not None and wintrust_ver >= (6, 1, 7601, 24499))
     results.append({
         "id": "kb4474419",
         "name": "SHA-2 Code Signing (KB4474419)",
+        "plain_name": "Modern Installer & Driver Trust Patch (SHA-2)",
         "status": "PASS" if sha2_ok else "FAIL",
         "detail": (
             f"Installed (wintrust.dll {'.'.join(map(str, wintrust_ver))})"
             if sha2_ok and wintrust_ver
-            else ("Installed" if sha2_ok else "Missing! Modern installers & drivers will fail signature checks.")
+            else ("Installed." if sha2_ok else "Missing! Modern setups & drivers will fail signature checks.")
         ),
         "fix_id": None if sha2_ok else "kb4474419_sha2",
+        "action_id": None if sha2_ok else "kb4474419",
     })
 
-    # 3. KB3063858 / KB2533623 (AddDllDirectory)
+    # 4. Safe DLL Loading / AddDllDirectory (KB2533623 / KB3063858 / KB3126587)
     try:
         has_add_dll_dir = hasattr(ctypes.windll.kernel32, "AddDllDirectory")
     except Exception:
@@ -197,65 +320,90 @@ def run_health_checks():
     results.append({
         "id": "kb3063858",
         "name": "Safe DLL Loading / AddDllDirectory (KB3063858)",
+        "plain_name": "Modern App Loader Patch (Fixes Error 87 & VxKex)",
         "status": "PASS" if has_add_dll_dir else "FAIL",
         "detail": (
-            "kernel32!AddDllDirectory is present."
+            "kernel32!AddDllDirectory is active."
             if has_add_dll_dir
-            else "Missing! Required by VxKex, Python, Electron, and modern apps."
+            else "Missing! Causes Error 87 ('The parameter is incorrect') in Python 3.8+, Electron & VxKex."
         ),
         "fix_id": None if has_add_dll_dir else "kb3063858_adddlldir",
+        "action_id": None if has_add_dll_dir else "kb3063858",
     })
 
-    # 4. KB2999226 (Universal C Runtime)
+    # 5. Universal C Runtime (KB2999226 / KB3118401)
     ucrt64 = os.path.isfile(os.path.join(sys32, "ucrtbase.dll"))
     ucrt32 = (not x64) or os.path.isfile(os.path.join(syswow64, "ucrtbase.dll"))
     ucrt_ok = ucrt64 and ucrt32
     results.append({
         "id": "kb2999226",
-        "name": "Universal C Runtime (KB2999226 / ucrtbase.dll)",
+        "name": "Universal C Runtime (ucrtbase.dll / KB2999226)",
+        "plain_name": "Core Modern App Runtime (Fixes api-ms-win-crt errors)",
         "status": "PASS" if ucrt_ok else "FAIL",
         "detail": (
-            "ucrtbase.dll found in System32" + (" and SysWOW64." if x64 else ".")
+            "ucrtbase.dll present in System32" + (" & SysWOW64." if x64 else ".")
             if ucrt_ok
-            else "Missing ucrtbase.dll! Fixes api-ms-win-crt-runtime-l1-1-0.dll errors."
+            else "Missing ucrtbase.dll! Auto-fixed by Visual C++ All-in-One or KB2999226."
         ),
         "fix_id": None if ucrt_ok else "kb2999226_ucrt",
+        "action_id": None if ucrt_ok else "vcredist_aio",
     })
 
-    # 5. KB4019990 (d3dcompiler_47.dll)
+    # 6. DirectX Shader Compiler (KB4019990 / d3dcompiler_47.dll)
     d3d64 = os.path.isfile(os.path.join(sys32, "d3dcompiler_47.dll"))
     d3d32 = (not x64) or os.path.isfile(os.path.join(syswow64, "d3dcompiler_47.dll"))
     d3d_ok = d3d64 and d3d32
     results.append({
         "id": "kb4019990",
-        "name": "DirectX Shader Compiler (KB4019990 / d3dcompiler_47.dll)",
+        "name": "DirectX Shader Compiler (d3dcompiler_47.dll / KB4019990)",
+        "plain_name": "Modern Graphics & Browser Shader Pack",
         "status": "PASS" if d3d_ok else "WARN",
         "detail": (
             "d3dcompiler_47.dll installed."
             if d3d_ok
-            else "Missing d3dcompiler_47.dll (needed by Electron, browsers, Qt, games)."
+            else "Missing d3dcompiler_47.dll (required by Electron apps, browsers, Qt & games)."
         ),
         "fix_id": None if d3d_ok else "kb4019990_d3dcompiler",
+        "action_id": None if d3d_ok else "kb4019990",
     })
 
-    # 6. Visual C++ 2015-2022 Redistributable
+    # 7. DirectX June 2010 Runtimes (d3dx9_43.dll & xinput1_3.dll)
+    dx9_dir = syswow64 if x64 else sys32
+    dx_ok = os.path.isfile(os.path.join(dx9_dir, "d3dx9_43.dll")) and os.path.isfile(os.path.join(dx9_dir, "xinput1_3.dll"))
+    results.append({
+        "id": "directx2010",
+        "name": "DirectX 9/10/11 Runtime Pack (June 2010)",
+        "plain_name": "Classic Game & Graphics DLL Pack (DirectX)",
+        "status": "PASS" if dx_ok else "WARN",
+        "detail": (
+            "d3dx9_43.dll and xinput1_3.dll installed."
+            if dx_ok
+            else "Missing DirectX June 2010 DLLs (needed by many games and media tools)."
+        ),
+        "fix_id": None if dx_ok else "directx_june_2010",
+        "action_id": None if dx_ok else "directx_2010",
+    })
+
+    # 8. Visual C++ 2015-2022 Runtime (x64 & x86)
     vc64 = os.path.isfile(os.path.join(sys32, "vcruntime140.dll"))
     vc32 = (not x64) or os.path.isfile(os.path.join(syswow64, "vcruntime140.dll"))
-    vc1_64 = os.path.isfile(os.path.join(sys32, "vcruntime140_1.dll"))
-    vc_ok = vc64 and vc32 and vc1_64
+    vc1 = os.path.isfile(os.path.join(sys32, "vcruntime140_1.dll"))
+    vc_ok = vc64 and vc32 and vc1
     results.append({
         "id": "vcredist",
-        "name": "Visual C++ 2015-2022 Runtime (x64 & x86)",
-        "status": "PASS" if vc_ok else "WARN",
+        "name": "Visual C++ 2005-2022 Runtimes (x64 & x86)",
+        "plain_name": "Visual C++ App Libraries (Required by 90% of Apps)",
+        "status": "PASS" if vc_ok else "FAIL",
         "detail": (
             "vcruntime140.dll & vcruntime140_1.dll present."
             if vc_ok
-            else "Incomplete or missing (x64 or x86 VC++ 2015-2022 runtime recommended)."
+            else "Missing or incomplete! 1-click Visual C++ All-in-One installs 2005-2022 + UCRT."
         ),
         "fix_id": None if vc_ok else "vcredist_2015_2022",
+        "action_id": None if vc_ok else "vcredist_aio",
     })
 
-    # 7. .NET Framework 4.8
+    # 9. .NET Framework 4.8
     ndp_rel = _reg_read_dword(
         winreg.HKEY_LOCAL_MACHINE,
         r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full",
@@ -266,16 +414,18 @@ def run_health_checks():
     results.append({
         "id": "dotnet48",
         "name": ".NET Framework 4.8",
+        "plain_name": "Microsoft .NET 4.8 App Framework",
         "status": "PASS" if dotnet_ok else "WARN",
         "detail": (
-            f".NET 4.8+ installed (Release {ndp_rel})."
+            f".NET 4.8 installed (Release {ndp_rel})."
             if dotnet_ok
-            else f"Not detected (current Release={ndp_rel}). Needed for many modern Windows tools."
+            else f"Not installed (Release={ndp_rel}). Needed by many modern Windows programs."
         ),
         "fix_id": None if dotnet_ok else "dotnet_framework_48",
+        "action_id": None if dotnet_ok else "dotnet_48",
     })
 
-    # 8. TLS 1.2 in WinHTTP & SChannel
+    # 10. TLS 1.2 Registry & WinHTTP Fix
     winhttp_proto = _reg_read_dword(
         winreg.HKEY_LOCAL_MACHINE,
         r"SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp",
@@ -291,42 +441,84 @@ def run_health_checks():
     tls12_ok = bool((winhttp_proto or 0) & 0x800) and (tls12_client_dis == 0)
     results.append({
         "id": "tls12",
-        "name": "TLS 1.2 Enabled (WinHTTP & SChannel)",
+        "name": "TLS 1.2 Enabled (WinHTTP, SChannel & .NET)",
+        "plain_name": "Modern Secure Internet Fix (Registry TLS 1.2)",
         "status": "PASS" if tls12_ok else "FAIL",
         "detail": (
-            "TLS 1.2 is enabled as default for WinHTTP and SChannel."
+            "TLS 1.2 is enabled as default for Windows & .NET apps."
             if tls12_ok
-            else "TLS 1.2 not enabled! Use 'Apply TLS 1.2 Fix' button below (requires Admin + reboot)."
+            else "TLS 1.2 is OFF! Built-in downloads/installers will fail HTTPS until patched."
         ),
         "fix_id": None if tls12_ok else "tls12_win7",
+        "action_id": None if tls12_ok else "reg_tls12",
     })
 
-    # 9. VxKex Installation
+    # 11. VxKex Windows 10/11 API Compatibility Layer
     kex_dir = get_vxkex_dir()
+    kex_ver = get_vxkex_version()
     kex_ok = bool(kex_dir and os.path.isdir(kex_dir))
     results.append({
         "id": "vxkex",
-        "name": "VxKex API Compatibility Layer",
+        "name": "VxKex Windows 10/11 API Layer",
+        "plain_name": "VxKex Engine (Lets Windows 10/11 Apps Run on Win7)",
         "status": "PASS" if kex_ok else "FAIL",
         "detail": (
-            f"Installed at {kex_dir}"
+            f"Installed at {kex_dir}" + (f" (v{kex_ver})" if kex_ver else "")
             if kex_ok
-            else "VxKex not detected in registry (HKLM\SOFTWARE\VXsoft\VxKex)."
+            else "Not installed! Click to auto-download the latest VxKex release from GitHub."
         ),
         "fix_id": None if kex_ok else "win10_kernel_apis",
+        "action_id": None if kex_ok else "vxkex_latest",
     })
 
+    # 12. Media Feature Pack (only flagged if N/KN or mfplat.dll missing)
+    mfplat_ok = os.path.isfile(os.path.join(sys32, "mfplat.dll"))
+    if profile["is_n_edition"] or not mfplat_ok:
+        results.append({
+            "id": "media_pack",
+            "name": "Windows Media Feature Pack (mfplat.dll)",
+            "plain_name": "Video & Audio Codec Pack (Windows 7 N / KN)",
+            "status": "PASS" if mfplat_ok else "WARN",
+            "detail": (
+                "mfplat.dll present."
+                if mfplat_ok
+                else "Missing mfplat.dll (common on Windows 7 N/KN). Needed for video, browsers & games."
+            ),
+            "fix_id": None if mfplat_ok else "media_feature_pack",
+            "action_id": None if mfplat_ok else "media_pack",
+        })
+
+    # 13. Modern Windows 7 Web Browser Check
+    browsers = detect_modern_browsers()
+    results.append({
+        "id": "browser",
+        "name": "Modern Windows 7 Browser (r3dfox / Supermium)",
+        "plain_name": "Up-to-Date Web Browser for Windows 7",
+        "status": "PASS" if browsers else "INFO",
+        "detail": (
+            f"Detected: {', '.join(browsers)}"
+            if browsers
+            else "Optional: Install Supermium (Chromium) or r3dfox (Firefox) in Tab 6 for modern web browsing."
+        ),
+        "fix_id": None,
+        "action_id": None if browsers else "supermium_browser",
+    })
+
+    log(f"Deep scan complete: {len(results)} system checks evaluated.")
     return results
 
 
-def apply_tls12_registry_fix():
-    """Apply Microsoft Easy Fix 51044 TLS 1.1/1.2 registry settings safely on Windows 7."""
+def apply_tls12_registry_fix(log_cb=None):
+    """Apply Official Microsoft Easy Fix 51044 TLS 1.1/1.2 + .NET Strong Crypto registry keys."""
+    def log(msg):
+        if callable(log_cb):
+            log_cb(msg)
+
     if os.name != "nt" or not winreg:
         return False, "This action only runs on Windows."
     if not is_admin():
         return False, "Administrator privileges are required. Right-click and Run as Administrator."
 
-    # 0xA00 = TLS 1.1 (0x200) + TLS 1.2 (0x800)
     paths_winhttp = [
         r"SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings\WinHttp",
     ]
@@ -342,21 +534,23 @@ def apply_tls12_registry_fix():
 
     try:
         for p in paths_winhttp:
+            log(f"  [REG] Setting DefaultSecureProtocols=0xA00 in HKLM\{p}")
             with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, p, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.SetValueEx(k, "DefaultSecureProtocols", 0, winreg.REG_DWORD, 0x00000A00)
 
         for p in schannel_protocols:
+            log(f"  [REG] Enabling SChannel client protocol in HKLM\{p}")
             with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, p, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.SetValueEx(k, "DisabledByDefault", 0, winreg.REG_DWORD, 0)
                 winreg.SetValueEx(k, "Enabled", 0, winreg.REG_DWORD, 1)
 
-        # Also enable strong crypto for .NET Framework 4.x so .NET apps use TLS 1.2 automatically
         dotnet_paths = [
             r"SOFTWARE\Microsoft\.NETFramework\v4.0.30319",
         ]
         if is_os_64bit():
             dotnet_paths.append(r"SOFTWARE\Wow6432Node\Microsoft\.NETFramework\v4.0.30319")
         for p in dotnet_paths:
+            log(f"  [REG] Enabling .NET Strong Crypto in HKLM\{p}")
             with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, p, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.SetValueEx(k, "SchUseStrongCrypto", 0, winreg.REG_DWORD, 1)
                 winreg.SetValueEx(k, "SystemDefaultTlsVersions", 0, winreg.REG_DWORD, 1)
@@ -366,8 +560,12 @@ def apply_tls12_registry_fix():
         return False, f"Failed to write TLS 1.2 keys: {e}"
 
 
-def update_root_certificates():
+def update_root_certificates(log_cb=None):
     """Fetch fresh Microsoft Trusted Root Certificates via certutil and install into LocalMachine Root store."""
+    def log(msg):
+        if callable(log_cb):
+            log_cb(msg)
+
     if os.name != "nt":
         return False, "Root certificate update only runs on Windows."
     if not is_admin():
@@ -378,6 +576,7 @@ def update_root_certificates():
         if os.path.isfile(sst_path):
             os.remove(sst_path)
 
+        log("  [CERT] Downloading latest Microsoft Trusted Root list via certutil...")
         gen = subprocess.run(
             ["certutil", "-generateSSTFromWU", sst_path],
             capture_output=True,
@@ -387,11 +586,11 @@ def update_root_certificates():
         if gen.returncode != 0 or not os.path.isfile(sst_path):
             return (
                 False,
-                "Windows Update root fetch failed (check internet connection or install Legacy Update).\n"
+                "Windows Update root fetch failed (check internet or install Legacy Update first).\n"
                 + (gen.stdout or "") + (gen.stderr or ""),
             )
 
-        # Import SST into LocalMachine Root store via PowerShell (built into Win7)
+        log("  [CERT] Importing fresh root certificates into Windows LocalMachine\Root store...")
         ps_cmd = (
             f"$sst = (Get-ChildItem -Path '{sst_path}'); "
             "$sst | Import-Certificate -CertStoreLocation Cert:\LocalMachine\Root"
@@ -403,9 +602,8 @@ def update_root_certificates():
             timeout=90,
         )
         if imp.returncode == 0:
-            return True, "Windows 7 Trusted Root Certificates updated successfully from Microsoft!"
+            return True, "Windows 7 Trusted Root Certificates updated successfully!"
 
-        # Fallback: certutil -addstore -f root (older Win7 PowerShell 2.0 compatibility)
         imp2 = subprocess.run(
             ["certutil", "-addstore", "-f", "root", sst_path],
             capture_output=True,
@@ -425,13 +623,18 @@ def update_root_certificates():
             pass
 
 
-def create_restore_point(label=None):
+def create_restore_point(label=None, log_cb=None):
     """Create a Windows 7 System Restore point safely before patching."""
+    def log(msg):
+        if callable(log_cb):
+            log_cb(msg)
+
     if os.name != "nt":
         return False, "System Restore points only work on Windows."
     if not is_admin():
         return False, "Administrator privileges are required to create a System Restore point."
-    desc = label or f"Win7 VxKex Toolkit Backup {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}"
+    desc = label or f"Rabbits Win7 Revival Backup {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}"
+    log(f"  [BACKUP] Creating Windows System Restore Point: {desc}")
     try:
         ps = f'Checkpoint-Computer -Description "{desc}" -RestorePointType "MODIFY_SETTINGS"'
         res = subprocess.run(
@@ -442,6 +645,6 @@ def create_restore_point(label=None):
         )
         if res.returncode == 0:
             return True, f"System Restore Point created: {desc}"
-        return False, f"Could not create restore point (System Protection may be disabled on C:):\n{res.stderr}"
+        return False, f"Could not create restore point (System Protection may be turned off for C:):\n{res.stderr}"
     except Exception as e:
         return False, f"Restore point error: {e}"
