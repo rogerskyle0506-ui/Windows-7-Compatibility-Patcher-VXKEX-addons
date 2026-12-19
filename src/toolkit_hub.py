@@ -58,6 +58,7 @@ from auto_patcher import (
 from dll_triage import DllTriagePanel
 from vxkex_manager import VxKexManagerPanel
 from tls_sidekick import TLSSidekickServer, DEFAULT_HOST, DEFAULT_PORT
+from menu_music import MenuMusicPlayer
 from rabbit_theme import (
     PALETTE,
     apply_rabbit_theme,
@@ -1169,6 +1170,7 @@ class RabbitsRevivalShell:
         apply_rabbit_theme(self.root)
 
         self.sys_profile = get_system_profile()
+        self.music_player = MenuMusicPlayer(volume_pct=35)
         self.current_view = None
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -1178,6 +1180,9 @@ class RabbitsRevivalShell:
             self.show_setup()
         else:
             self.show_main()
+
+        # Auto-play background soundtrack at a clear, non-startling level (35%)
+        self.root.after(350, self.music_player.start)
 
     def _clear_view(self):
         if self.current_view is not None:
@@ -1206,6 +1211,10 @@ class RabbitsRevivalShell:
         self.current_view.pack(fill="both", expand=True)
 
     def _on_close(self):
+        try:
+            self.music_player.stop()
+        except Exception:
+            pass
         self._clear_view()
         self.root.destroy()
 
