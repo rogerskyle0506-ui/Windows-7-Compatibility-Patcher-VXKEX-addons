@@ -9,6 +9,7 @@ Falls back to a clean generated emblem if no image is present so builds never fa
 """
 import os
 import sys
+import shutil
 from PIL import Image, ImageDraw, ImageOps
 
 
@@ -91,6 +92,30 @@ def add_cyber_border(square_rgba):
     return img
 
 
+
+
+def prepare_menu_music():
+    """Find any uploaded .mp3 or .wav soundtrack in assets/ and normalize to assets/menu_music.<ext>."""
+    if not os.path.isdir(ASSETS_DIR):
+        return
+    # Already normalized?
+    for std in ("menu_music.mp3", "menu_music.wav"):
+        if os.path.isfile(os.path.join(ASSETS_DIR, std)):
+            print(f"[MUSIC] Found soundtrack: assets/{std}")
+            return
+    # Otherwise locate the first .mp3 or .wav file in assets/ (handles spaces/apostrophes cleanly!)
+    for fn in sorted(os.listdir(ASSETS_DIR)):
+        low = fn.lower()
+        if low.endswith(".mp3") or low.endswith(".wav"):
+            ext = ".mp3" if low.endswith(".mp3") else ".wav"
+            src = os.path.join(ASSETS_DIR, fn)
+            dst = os.path.join(ASSETS_DIR, f"menu_music{ext}")
+            shutil.copy2(src, dst)
+            print(f"[OK] Prepared soundtrack: {fn} -> assets/menu_music{ext}")
+            return
+    print("[MUSIC] No .mp3/.wav found in assets/ — EXE will build cleanly without background music.")
+
+
 def main():
     os.makedirs(ASSETS_DIR, exist_ok=True)
     src = find_source_image()
@@ -127,6 +152,7 @@ def main():
     banner_path = os.path.join(ASSETS_DIR, "rabbit_banner.png")
     banner_rgba.save(banner_path, format="PNG")
     print(f"[OK] Created {banner_path}")
+    prepare_menu_music()
 
 
 if __name__ == "__main__":
