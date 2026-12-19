@@ -30,7 +30,7 @@ import time
 import threading
 import webbrowser
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, filedialog, messagebox
 
 _trace("Core stdlib + tkinter loaded")
 
@@ -48,6 +48,7 @@ from auto_patcher import (
     build_patch_plan,
     run_patch_action,
     install_msu_file,
+    install_cab_file,
     install_patcher_to_pc,
     is_setup_completed,
     mark_setup_completed,
@@ -525,6 +526,7 @@ class MainRevivalApp(ttk.Frame):
         self.btn_run_one = ttk.Button(subbar, text="Fix Highlighted Row Only", command=self.run_selected_item_only, state="disabled")
         self.btn_run_one.pack(side="left", padx=2)
         ttk.Button(subbar, text="Save Safety Restore Point", command=self._do_restore_point).pack(side="left", padx=4)
+        ttk.Button(subbar, text="Install Local .MSU / .CAB File...", command=self._install_local_pkg).pack(side="left", padx=4)
         self.btn_watch = ttk.Button(subbar, text="Auto-Install Downloaded Updates (.msu): OFF", command=self.toggle_msu_watcher)
         self.btn_watch.pack(side="right", padx=2)
         HoverTip(self.btn_watch, "When ON, any Microsoft .msu patch you download in your browser is installed automatically after you click Yes.")
@@ -537,7 +539,7 @@ class MainRevivalApp(ttk.Frame):
         paned.add(top_split, weight=3)
 
         # Left: Deep System Check Results
-        scan_frame = ttk.LabelFrame(top_split, text="Your Windows 7 System Health (14 Deep Checks)", padding=4)
+        scan_frame = ttk.LabelFrame(top_split, text="Your Windows 7 System Health (15 Deep Checks)", padding=4)
         cols = ("status", "item", "detail")
         self.health_tree = ttk.Treeview(scan_frame, columns=cols, show="headings", height=10)
         self.health_tree.heading("status", text="Status")
@@ -588,7 +590,7 @@ class MainRevivalApp(ttk.Frame):
         paned.add(log_frame, weight=2)
 
         self._health_map = {}
-        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v4.0 ready!", "cyan")
+        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.0 ready!", "cyan")
         self.log_wizard(f"System: {self.sys_profile['summary']}", "muted")
         self.log_wizard(f"Downloads folder for updates: {get_patch_cache_dir()}", "muted")
         self.after(200, self.start_deep_scan)
@@ -674,7 +676,7 @@ class MainRevivalApp(ttk.Frame):
             self.lbl_banner_title.config(text="Your Windows 7 PC is up to date!")
             self.lbl_banner_sub.config(text="All core Windows 7 patches, app libraries, certificates, and VxKex passed.")
             self._set_progress(100, "Everything looks great — no critical fixes needed!")
-            self.log_wizard("[OK] All 14 Windows 7 checks passed! Your system is ready for modern apps.", "ok")
+            self.log_wizard("[OK] All 15 Windows 7 checks passed! Your system is ready for modern apps.", "ok")
         self._unlock_busy()
 
     def _render_health_table(self):
@@ -864,20 +866,47 @@ class MainRevivalApp(ttk.Frame):
             self.msu_watcher.start()
             self.btn_watch.config(text="Auto-Install Downloaded Updates (.msu): ON")
 
-    def _on_msu_found_in_downloads(self, msu_path):
+    def _on_msu_found_in_downloads(self, pkg_path):
         def _prompt():
-            fname = os.path.basename(msu_path)
+            fname = os.path.basename(pkg_path)
             self.log_wizard(f"[WATCH] Finished download detected: {fname}", "cyan")
             if messagebox.askyesno(
-                "Microsoft Update Ready to Install!",
-                f"We noticed you just downloaded this Windows 7 update:\n\n  {fname}\n\n"
-                "Install it automatically right now?",
+                "Windows 7 Update Ready to Install!",
+                f"We noticed you just downloaded:\n\n  {fname}\n\n"
+                "Install it automatically right now? (Watch live progress in the Activity Feed.)",
             ):
-                def _inst():
-                    ok, msg = install_msu_file(msu_path, log_cb=lambda m: self.log_wizard(m))
-                    self.log_wizard(("[OK] " if ok else "[WARN] ") + msg)
-                threading.Thread(target=_inst, daemon=True).start()
+                self._run_local_pkg_install(pkg_path)
         self.after(0, _prompt)
+
+    def _install_local_pkg(self):
+        path = filedialog.askopenfilename(
+            title="Select a Windows Update (.msu or .cab) file to install",
+            filetypes=[("Windows Updates (.msu, .cab)", "*.msu;*.cab"), ("All Files", "*.*")],
+        )
+        if path:
+            self._run_local_pkg_install(path)
+
+    def _run_local_pkg_install(self, pkg_path):
+        fname = os.path.basename(pkg_path)
+        self._set_progress(30, f"Installing {fname} via Windows DISM...")
+        self.log_wizard(f">>> Starting automatic install of {fname}...", "magenta")
+
+        def _inst():
+            if pkg_path.lower().endswith(".cab"):
+                ok, msg = install_cab_file(pkg_path, log_cb=lambda m: self.log_wizard(m))
+            else:
+                ok, msg = install_msu_file(pkg_path, log_cb=lambda m: self.log_wizard(m))
+            self.log_wizard(("[OK] " if ok else "[WARN] ") + msg)
+            self._set_progress(100, msg)
+            def _notify():
+                if ok:
+                    messagebox.showinfo("Update Installed", msg)
+                    self.start_deep_scan()
+                else:
+                    messagebox.showwarning("Update Notice", msg)
+            self.after(0, _notify)
+
+        threading.Thread(target=_inst, daemon=True).start()
 
     def _do_restore_point(self):
         self.log_wizard(">>> Saving a Windows 7 Safety Restore Point...", "cyan")
@@ -1115,6 +1144,7 @@ class MainRevivalApp(ttk.Frame):
             "legacy_update",
             "vxkex_latest",
             "vcredist_aio",
+            "webview2_win7",
             "dotnet_48",
             "directx_2010",
             "supermium_browser",
@@ -1148,7 +1178,7 @@ class MainRevivalApp(ttk.Frame):
             ttk.Button(
                 card,
                 text="Download & Auto-Install",
-                style="Green.TButton" if aid in ("legacy_update", "vxkex_latest", "vcredist_aio") else "Cyan.TButton",
+                style="Green.TButton" if aid in ("legacy_update", "vxkex_latest", "vcredist_aio", "webview2_win7") else "Cyan.TButton",
                 command=launch_from_store,
             ).pack(anchor="e")
 
@@ -1164,13 +1194,13 @@ class RabbitsRevivalShell:
 
     def __init__(self, root, initial_scan_file=None, force_setup=False):
         self.root = root
-        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v4.0")
+        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.0")
         self.root.geometry("1100x760")
         self.root.minsize(960, 660)
         apply_rabbit_theme(self.root)
 
         self.sys_profile = get_system_profile()
-        self.music_player = MenuMusicPlayer(volume_pct=35)
+        self.music_player = MenuMusicPlayer(volume_pct=35, log_cb=_trace)
         self.current_view = None
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
