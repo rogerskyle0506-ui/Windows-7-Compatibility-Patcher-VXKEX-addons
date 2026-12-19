@@ -1,6 +1,9 @@
 import os
 import sys
-import ssl
+try:
+    import ssl
+except Exception:
+    ssl = None
 import webbrowser
 import threading
 import tkinter as tk
@@ -22,7 +25,7 @@ from tls_sidekick import TLSSidekickServer, DEFAULT_HOST, DEFAULT_PORT
 class Win7RevivalHub:
     def __init__(self, root, initial_scan_file=None):
         self.root = root
-        self.root.title("Win7 Revival & VxKex Toolkit Hub v2.0 (100% Local & Ad-Free)")
+        self.root.title("Win7 Revival & VxKex Toolkit Hub v2.1 (100% Local & Ad-Free)")
         self.root.geometry("1020x700")
         self.fix_engine = FixEngine()
         self.tls_server = None
@@ -32,7 +35,7 @@ class Win7RevivalHub:
         banner.pack(fill="x")
         ttk.Label(
             banner,
-            text="Win7 Revival & VxKex Toolkit v2.0",
+            text="Win7 Revival & VxKex Toolkit v2.1",
             font=("Segoe UI", 12, "bold"),
         ).pack(side="left")
         admin_badge = "Administrator Mode" if is_admin() else "Standard Mode (Right-click -> Run as Admin for patches)"
@@ -319,7 +322,7 @@ class Win7RevivalHub:
         info.pack(fill="x", pady=(0, 6))
         ttk.Label(
             info,
-            text=f"Local TLS 1.3 Gateway ({ssl.OPENSSL_VERSION}) — Helps older Win7 apps connect to modern HTTPS servers.",
+            text=f"Local TLS 1.3 Gateway ({ssl.OPENSSL_VERSION if ssl else 'SSL unavailable'}) — Helps older Win7 apps connect to modern HTTPS servers.",
             font=("Segoe UI", 9, "bold"),
         ).pack(anchor="w")
 
