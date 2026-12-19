@@ -1,4 +1,4 @@
-name: Build Rabbits Win7 Universal Revival Patcher v4
+name: Build Rabbits Win7 Universal Revival Patcher v5
 
 on:
   push:
@@ -40,6 +40,9 @@ jobs:
           python -m pip install --upgrade "pip==24.0"
           pip install -r requirements.txt
           pip install pyinstaller==5.13.2 Pillow==9.5.0
+
+      - name: Set up FFmpeg (converts menu soundtrack to native Win7 WAV at 35% volume)
+        uses: AnimMouse/setup-ffmpeg@v1
 
       - name: Generate Rabbit EXE Icon, Header Badge & Welcome Banner
         shell: cmd
@@ -85,7 +88,7 @@ jobs:
       - name: Upload Clean User Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Rabbits-Win7-Universal-Revival-Patcher-v4
+          name: Rabbits-Win7-Universal-Revival-Patcher-v5
           path: dist/
 
       - name: Create GitHub Release on Tag
