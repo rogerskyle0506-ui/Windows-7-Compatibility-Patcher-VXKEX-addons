@@ -15,8 +15,15 @@ import zipfile
 import threading
 import subprocess
 import webbrowser
-import requests
-import certifi
+# Disable OpenSSL 1.1.1 AVX/AVX2 paths that can crash older Windows 7 CPUs (0xc000001d)
+os.environ.setdefault("OPENSSL_ia32cap", "~0x200000200000000")
+
+
+def _get_http_libs():
+    """Lazy-import requests & certifi only when downloading, so the app GUI always opens cleanly."""
+    import requests
+    import certifi
+    return requests, certifi
 
 from win7_health import (
     is_admin,
@@ -441,6 +448,7 @@ def _pick_github_asset(assets, keywords, exclude_keywords, arch_aware=False):
 
 
 def download_file_stream(url, dest_path, log_cb=None, progress_cb=None):
+    requests, certifi = _get_http_libs()
     headers = {"User-Agent": USER_AGENT}
     with requests.get(url, headers=headers, stream=True, verify=certifi.where(), timeout=30, allow_redirects=True) as r:
         r.raise_for_status()
@@ -490,6 +498,7 @@ def run_patch_action(action_id, log_cb=None, progress_cb=None, auto_launch=True)
         api_url = f"https://api.github.com/repos/{repo}/releases/latest"
         log(f"  [NET] Checking for the latest official version from {repo}...")
         try:
+            requests, certifi = _get_http_libs()
             resp = requests.get(api_url, headers={"User-Agent": USER_AGENT}, verify=certifi.where(), timeout=20)
             resp.raise_for_status()
             rel = resp.json()
