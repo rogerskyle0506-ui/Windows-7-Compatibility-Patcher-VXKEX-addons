@@ -25,8 +25,12 @@ from auto_patcher import (
     build_patch_plan,
     run_patch_action,
     install_msu_file,
+    install_patcher_to_pc,
+    is_setup_completed,
+    mark_setup_completed,
     DownloadsWatcher,
     get_patch_cache_dir,
+    get_install_dir,
 )
 from dll_triage import DllTriagePanel
 from vxkex_manager import VxKexManagerPanel
@@ -36,23 +40,326 @@ from rabbit_theme import (
     apply_rabbit_theme,
     style_text_widget,
     build_rabbit_header,
+    load_banner_photo,
     HoverTip,
 )
 
 
-class RabbitsUniversalRevivalPatcher:
-    """Flagship Single-File Windows 7 Universal Revival Patcher with Rabbit Cyberpunk Theme."""
+class GuidedSetupScreen(ttk.Frame):
+    """
+    Friendly 2-Step Setup Screen shown when a user first clicks the single EXE:
+      Step 1 -> Click to Create Safety Backup (Windows Restore Point)
+      Step 2 -> Click to Install to PC & Add Shortcuts -> Automatically opens Main Patcher
+    """
 
-    def __init__(self, root, initial_scan_file=None):
-        self.root = root
-        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v3.0")
-        self.root.geometry("1100x760")
-        self.root.minsize(960, 660)
+    def __init__(self, parent, sys_profile, on_enter_main):
+        super().__init__(parent)
+        self.sys_profile = sys_profile
+        self.on_enter_main = on_enter_main
+        self.backup_done = False
+        self.busy = False
 
-        apply_rabbit_theme(self.root)
+        build_rabbit_header(
+            self,
+            "Welcome to Rabbit's Windows 7 Universal Revival Patcher",
+            f"Simple 2-Step Guided Setup  •  Detected: {sys_profile['summary']}",
+        )
+
+        body = ttk.Frame(self, padding=16)
+        body.pack(fill="both", expand=True)
+
+        # Two-column layout: Left = Skull-Rabbit Artwork + Overview | Right = Step 1 & Step 2 Cards
+        cols = ttk.Frame(body)
+        cols.pack(fill="both", expand=True)
+
+        left_col = tk.Frame(cols, bg=PALETTE["panel"], padx=12, pady=12, highlightthickness=1, highlightbackground=PALETTE["border"])
+        left_col.pack(side="left", fill="y", padx=(0, 14))
+
+        banner_img = load_banner_photo()
+        if banner_img:
+            lbl_img = tk.Label(left_col, image=banner_img, bg=PALETTE["panel"])
+            lbl_img._img_ref = banner_img
+            lbl_img.pack(pady=(0, 12))
+        else:
+            tk.Label(
+                left_col,
+                text="RABBIT'S WIN7\nUNIVERSAL REVIVAL PATCHER",
+                bg=PALETTE["card"],
+                fg=PALETTE["cyan"],
+                font=("Segoe UI", 14, "bold"),
+                width=28,
+                height=8,
+                relief="solid",
+                bd=1,
+            ).pack(pady=(0, 12))
+
+        tk.Label(
+            left_col,
+            text="Keep Windows 7 Alive & Modern",
+            bg=PALETTE["panel"],
+            fg=PALETTE["cyan"],
+            font=("Segoe UI", 12, "bold"),
+            anchor="w",
+        ).pack(anchor="w")
+
+        tk.Label(
+            left_col,
+            text=(
+                "• Works on ALL Windows 7 editions (Home, Pro, Ultimate, Enterprise, N/KN)\n"
+                "• Deep-scans your PC and lists only the exact fixes you need\n"
+                "• Asks your permission before changing any file or setting\n"
+                "• 100% ad-free, local, and built in plain English"
+            ),
+            bg=PALETTE["panel"],
+            fg=PALETTE["text"],
+            font=("Segoe UI", 9),
+            justify="left",
+            wraplength=420,
+            pady=8,
+        ).pack(anchor="w")
+
+        tk.Label(
+            left_col,
+            text=f"Install Location: {get_install_dir()}",
+            bg=PALETTE["panel"],
+            fg=PALETTE["muted"],
+            font=("Segoe UI", 8),
+            wraplength=420,
+            justify="left",
+        ).pack(anchor="w", side="bottom")
+
+        # Right column: Guided Step 1 & Step 2
+        right_col = ttk.Frame(cols)
+        right_col.pack(side="left", fill="both", expand=True)
+
+        # --- STEP 1 CARD: SAFETY BACKUP ---
+        self.card1 = tk.Frame(
+            right_col,
+            bg=PALETTE["card"],
+            padx=16,
+            pady=14,
+            highlightthickness=2,
+            highlightbackground=PALETTE["crimson"],
+        )
+        self.card1.pack(fill="x", pady=(0, 12))
+
+        s1_top = tk.Frame(self.card1, bg=PALETTE["card"])
+        s1_top.pack(fill="x")
+        tk.Label(
+            s1_top,
+            text="STEP 1 — Create a Safety Backup",
+            bg=PALETTE["card"],
+            fg=PALETTE["crimson"],
+            font=("Segoe UI", 12, "bold"),
+        ).pack(side="left")
+        self.lbl_s1_state = tk.Label(
+            s1_top,
+            text="WAITING",
+            bg=PALETTE["card"],
+            fg=PALETTE["warn"],
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.lbl_s1_state.pack(side="right")
+
+        tk.Label(
+            self.card1,
+            text=(
+                "First, let's save a Windows System Restore Point. If you ever want to undo "
+                "changes later, Windows can roll right back to today's snapshot."
+            ),
+            bg=PALETTE["card"],
+            fg=PALETTE["text"],
+            font=("Segoe UI", 9),
+            wraplength=520,
+            justify="left",
+            pady=6,
+        ).pack(anchor="w")
+
+        s1_btns = tk.Frame(self.card1, bg=PALETTE["card"])
+        s1_btns.pack(fill="x", pady=(4, 0))
+        self.btn_step1 = ttk.Button(
+            s1_btns,
+            text="Step 1: Create Safety Backup Now",
+            style="Primary.TButton",
+            command=self.run_step1_backup,
+        )
+        self.btn_step1.pack(side="left")
+        self.btn_skip1 = ttk.Button(
+            s1_btns,
+            text="Skip Backup (Already Backed Up)",
+            command=self.skip_step1,
+        )
+        self.btn_skip1.pack(side="right")
+
+        # --- STEP 2 CARD: INSTALL & AUTO-LAUNCH ---
+        self.card2 = tk.Frame(
+            right_col,
+            bg=PALETTE["card"],
+            padx=16,
+            pady=14,
+            highlightthickness=1,
+            highlightbackground=PALETTE["border"],
+        )
+        self.card2.pack(fill="x", pady=(0, 12))
+
+        s2_top = tk.Frame(self.card2, bg=PALETTE["card"])
+        s2_top.pack(fill="x")
+        tk.Label(
+            s2_top,
+            text="STEP 2 — Install & Open Revival Patcher",
+            bg=PALETTE["card"],
+            fg=PALETTE["cyan"],
+            font=("Segoe UI", 12, "bold"),
+        ).pack(side="left")
+        self.lbl_s2_state = tk.Label(
+            s2_top,
+            text="FINISH STEP 1 FIRST",
+            bg=PALETTE["card"],
+            fg=PALETTE["muted"],
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.lbl_s2_state.pack(side="right")
+
+        tk.Label(
+            self.card2,
+            text=(
+                "Next, we install Rabbit's Windows 7 Universal Revival Patcher onto your PC, "
+                "add the Rabbit shortcut to your Desktop & right-click menu, and automatically "
+                "open the Revival Patcher so you can scan and patch your Windows 7 system."
+            ),
+            bg=PALETTE["card"],
+            fg=PALETTE["text"],
+            font=("Segoe UI", 9),
+            wraplength=520,
+            justify="left",
+            pady=6,
+        ).pack(anchor="w")
+
+        s2_btns = tk.Frame(self.card2, bg=PALETTE["card"])
+        s2_btns.pack(fill="x", pady=(4, 0))
+        self.btn_step2 = ttk.Button(
+            s2_btns,
+            text="Step 2: Install to My PC & Open Patcher",
+            style="Green.TButton",
+            command=self.run_step2_install,
+            state="disabled",
+        )
+        self.btn_step2.pack(side="left")
+
+        ttk.Button(
+            s2_btns,
+            text="Open Without Installing",
+            command=lambda: self.on_enter_main(),
+        ).pack(side="right")
+
+        # Live Setup Activity Log
+        log_box = ttk.LabelFrame(right_col, text="Live Setup Status", padding=6)
+        log_box.pack(fill="both", expand=True)
+        self.prog = ttk.Progressbar(log_box, mode="indeterminate")
+        self.prog.pack(fill="x", pady=(0, 6))
+        self.log_txt = tk.Text(log_box, wrap="word", height=7)
+        style_text_widget(self.log_txt, mono=True)
+        self.log_txt.pack(fill="both", expand=True)
+
+        self.log("Welcome! Click 'Step 1: Create Safety Backup Now' to begin.", "cyan")
+        if not is_admin() and os.name == "nt":
+            self.log("[TIP] For full patching, right-click the EXE and pick 'Run as administrator'.", "warn")
+
+    def log(self, msg, tag=None):
+        def _w():
+            ts = time.strftime("%H:%M:%S")
+            self.log_txt.insert("end", f"[{ts}] {msg}\n", tag or "")
+            self.log_txt.see("end")
+        self.after(0, _w)
+
+    def _unlock_step2(self):
+        self.card1.configure(highlightbackground=PALETTE["pass"], highlightthickness=1)
+        self.card2.configure(highlightbackground=PALETTE["cyan"], highlightthickness=2)
+        self.lbl_s2_state.configure(text="READY — CLICK BELOW", fg=PALETTE["cyan"])
+        self.btn_step2.configure(state="normal")
+
+    def run_step1_backup(self):
+        if self.busy:
+            return
+        self.busy = True
+        self.btn_step1.configure(state="disabled")
+        self.btn_skip1.configure(state="disabled")
+        self.lbl_s1_state.configure(text="WORKING...", fg=PALETTE["cyan"])
+        self.prog.start(12)
+        self.log(">>> Creating Windows 7 System Restore Point (this takes 15-45 seconds)...", "magenta")
+
+        def worker():
+            ok, msg = create_restore_point(log_cb=lambda m: self.log(m))
+            def done():
+                self.prog.stop()
+                self.busy = False
+                if ok:
+                    self.backup_done = True
+                    self.lbl_s1_state.configure(text="BACKUP SAVED", fg=PALETTE["pass"])
+                    self.log(f"[OK] {msg}", "ok")
+                    self.log("Now move on to Step 2 — click 'Step 2: Install to My PC & Open Patcher'!", "cyan")
+                    self._unlock_step2()
+                else:
+                    self.lbl_s1_state.configure(text="SKIPPED / OFF", fg=PALETTE["warn"])
+                    self.log(f"[WARN] {msg}", "warn")
+                    self.log("System Protection may be turned off on C:. You can still move on to Step 2!", "cyan")
+                    self.btn_step1.configure(state="normal")
+                    self._unlock_step2()
+            self.after(0, done)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def skip_step1(self):
+        if self.busy:
+            return
+        self.lbl_s1_state.configure(text="SKIPPED", fg=PALETTE["muted"])
+        self.log("Skipped Step 1 backup. Now click 'Step 2: Install to My PC & Open Patcher'!", "cyan")
+        self._unlock_step2()
+
+    def run_step2_install(self):
+        if self.busy:
+            return
+        self.busy = True
+        self.btn_step2.configure(state="disabled")
+        self.lbl_s2_state.configure(text="INSTALLING...", fg=PALETTE["cyan"])
+        self.prog.start(12)
+        self.log(">>> Installing Rabbit's Windows 7 Universal Revival Patcher to your PC...", "cyan")
+
+        def worker():
+            ok, res = install_patcher_to_pc(log_cb=lambda m: self.log(m))
+            if self.backup_done:
+                mark_setup_completed(installed_exe=res if ok else "", backup_done=True)
+
+            def done():
+                self.prog.stop()
+                self.busy = False
+                if ok:
+                    self.lbl_s2_state.configure(text="INSTALLED!", fg=PALETTE["pass"])
+                    self.card2.configure(highlightbackground=PALETTE["pass"], highlightthickness=2)
+                    self.log("[OK] Install complete! Opening Rabbit's Windows 7 Universal Revival Patcher...", "ok")
+                    self.after(900, self.on_enter_main)
+                else:
+                    self.lbl_s2_state.configure(text="ISSUE", fg=PALETTE["fail"])
+                    self.log(f"[WARN] {res}", "warn")
+                    self.btn_step2.configure(state="normal")
+            self.after(0, done)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+
+class MainRevivalApp(ttk.Frame):
+    """
+    Main Windows 7 Universal Revival Patcher — designed to feel as simple and clear
+    as Windows 7 Windows Update, while keeping deep technical power one click away.
+    """
+
+    def __init__(self, parent, sys_profile, initial_scan_file=None, on_open_setup=None):
+        super().__init__(parent)
+        self.root = parent
+        self.sys_profile = sys_profile
+        self.on_open_setup = on_open_setup
         self.fix_engine = FixEngine()
         self.tls_server = None
-        self.sys_profile = get_system_profile()
         self.pro_mode_var = tk.BooleanVar(value=False)
         self.health_results = []
         self.patch_plan = []
@@ -63,41 +370,45 @@ class RabbitsUniversalRevivalPatcher:
             log_cb=lambda m: self.log_wizard(m, "cyan"),
         )
 
-        # Header banner with Rabbit theme & Plain-English / Pro toggle
+        # Top Rabbit Header
         def build_right_controls(box):
+            row1 = tk.Frame(box, bg=PALETTE["panel"])
+            row1.pack(anchor="e", pady=(0, 4))
             admin_color = PALETTE["pass"] if is_admin() else PALETTE["fail"]
-            admin_txt = "ADMIN: READY" if is_admin() else "RUN AS ADMIN!"
+            admin_txt = "ADMIN: READY" if is_admin() else "RUN AS ADMIN"
             tk.Label(
-                box,
+                row1,
                 text=admin_txt,
                 bg=PALETTE["card"],
                 fg=admin_color,
                 font=("Segoe UI", 8, "bold"),
                 padx=8,
-                pady=3,
+                pady=2,
                 relief="solid",
                 bd=1,
-            ).pack(anchor="e", pady=(0, 4))
+            ).pack(side="left", padx=(0, 6))
+            if callable(self.on_open_setup):
+                ttk.Button(row1, text="Backup & Setup Wizard", command=self.on_open_setup).pack(side="left")
 
             chk = ttk.Checkbutton(
                 box,
-                text="Show Pro / Technical Details",
+                text="Pro Mode (Show Technical KB & Registry Details)",
                 style="Panel.TCheckbutton",
                 variable=self.pro_mode_var,
                 command=self._refresh_labels_for_mode,
             )
             chk.pack(anchor="e")
-            HoverTip(chk, "Switch between friendly plain-English labels and detailed KB / Registry technical descriptions.")
+            HoverTip(chk, "Turn ON to see technical Windows KB numbers and registry paths. Keep OFF for simple everyday English.")
 
         build_rabbit_header(
-            self.root,
+            self,
             "Rabbit's Windows 7 Universal Revival Patcher",
-            f"All-Editions Deep Scanner  •  Automated Guided Patcher  •  {self.sys_profile['summary']}",
+            f"All-Editions Universal Updater  •  {self.sys_profile['summary']}",
             right_widget_builder=build_right_controls,
         )
 
-        # 6-Tab Main Notebook
-        self.nb = ttk.Notebook(self.root)
+        # Clean 6-Tab Notebook in Everyday English
+        self.nb = ttk.Notebook(self)
         self.nb.pack(fill="both", expand=True, padx=8, pady=8)
 
         self.tab_wizard = ttk.Frame(self.nb, padding=8)
@@ -107,14 +418,14 @@ class RabbitsUniversalRevivalPatcher:
         self.tab_tls = ttk.Frame(self.nb, padding=8)
         self.tab_apps = ttk.Frame(self.nb, padding=8)
 
-        self.nb.add(self.tab_wizard, text="1. 1-Click Revival Wizard")
-        self.nb.add(self.tab_triage, text="2. Fix a Broken App")
-        self.nb.add(self.tab_errors, text="3. Look Up Error Message")
-        self.nb.add(self.tab_vxkex, text="4. Run Win10/11 Apps (VxKex)")
+        self.nb.add(self.tab_wizard, text="1. Windows 7 Updater")
+        self.nb.add(self.tab_triage, text="2. Fix a Broken Program")
+        self.nb.add(self.tab_errors, text="3. Look Up an Error")
+        self.nb.add(self.tab_vxkex, text="4. Windows 10/11 App Mode")
         self.nb.add(self.tab_tls, text="5. Modern Internet Bridge")
-        self.nb.add(self.tab_apps, text="6. Essential Win7 Installs")
+        self.nb.add(self.tab_apps, text="6. Essential Win7 Apps")
 
-        self._build_wizard_tab()
+        self._build_updater_tab()
         self._build_triage_tab(initial_scan_file)
         self._build_error_tab()
         self._build_vxkex_tab()
@@ -124,77 +435,92 @@ class RabbitsUniversalRevivalPatcher:
         if initial_scan_file:
             self.nb.select(self.tab_triage)
 
-        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
-
     # ==================================================================
-    # TAB 1: 1-Click Universal Revival Wizard (Deep Scan -> Confirm -> Patch)
+    # TAB 1: Windows 7 Windows-Update-Style Home Screen
     # ==================================================================
-    def _build_wizard_tab(self):
-        ttk.Label(
+    def _build_updater_tab(self):
+        # Windows 7 Updater Style Status Shield Banner
+        self.shield_bar = tk.Frame(
             self.tab_wizard,
-            text=(
-                "Step 1: Deep Scan your Windows 7 copy (works on ALL editions & 32/64-bit).  "
-                "Step 2: Review the missing patches & confirm.  "
-                "Step 3: Watch live as Rabbit's Patcher updates registry keys, downloads missing files, and runs installers!"
-            ),
-            style="Muted.TLabel",
-            wraplength=1040,
-        ).pack(anchor="w", pady=(0, 6))
-
-        # Primary Action Bar
-        bar = ttk.Frame(self.tab_wizard)
-        bar.pack(fill="x", pady=(0, 6))
-
-        self.btn_deep_scan = ttk.Button(
-            bar,
-            text="1. Deep Scan My Windows 7 PC",
-            style="Cyan.TButton",
-            command=self.start_deep_scan,
+            bg=PALETTE["card"],
+            highlightthickness=1,
+            highlightbackground=PALETTE["border"],
         )
-        self.btn_deep_scan.pack(side="left", padx=3)
-        HoverTip(self.btn_deep_scan, "Checks your exact Windows 7 Edition, SP1, SHA-2, Safe DLL Loading, UCRT, VC++, DirectX, .NET 4.8, TLS 1.2 & VxKex.")
+        self.shield_bar.pack(fill="x", pady=(0, 8))
+
+        self.shield_stripe = tk.Frame(self.shield_bar, bg=PALETTE["cyan"], width=10)
+        self.shield_stripe.pack(side="left", fill="y")
+
+        shield_body = tk.Frame(self.shield_bar, bg=PALETTE["card"], padx=14, pady=10)
+        shield_body.pack(side="left", fill="both", expand=True)
+
+        self.lbl_banner_title = tk.Label(
+            shield_body,
+            text="Checking your Windows 7 PC for missing updates and fixes...",
+            bg=PALETTE["card"],
+            fg=PALETTE["text"],
+            font=("Segoe UI", 12, "bold"),
+            anchor="w",
+        )
+        self.lbl_banner_title.pack(anchor="w")
+
+        self.lbl_banner_sub = tk.Label(
+            shield_body,
+            text="Nothing is changed until you review the list and click Install.",
+            bg=PALETTE["card"],
+            fg=PALETTE["muted"],
+            font=("Segoe UI", 9),
+            anchor="w",
+        )
+        self.lbl_banner_sub.pack(anchor="w", pady=(2, 0))
+
+        shield_actions = tk.Frame(self.shield_bar, bg=PALETTE["card"], padx=12, pady=10)
+        shield_actions.pack(side="right")
 
         self.btn_run_all = ttk.Button(
-            bar,
-            text="2. Confirm & Install All Needed Patches",
-            style="Primary.TButton",
+            shield_actions,
+            text="Install All Needed Fixes",
+            style="Green.TButton",
             command=self.confirm_and_run_plan,
             state="disabled",
         )
-        self.btn_run_all.pack(side="left", padx=3)
-        HoverTip(self.btn_run_all, "Shows the exact list of changes & downloads, asks your permission, creates a Restore Point, and runs every checked patch automatically.")
+        self.btn_run_all.pack(side="right", padx=(6, 0))
+        HoverTip(self.btn_run_all, "Reviews every checked fix with you, then applies registry updates and downloads/runs official installers automatically.")
 
-        self.btn_run_one = ttk.Button(
-            bar,
-            text="Fix Highlighted Item Only",
-            command=self.run_selected_item_only,
-            state="disabled",
+        self.btn_deep_scan = ttk.Button(
+            shield_actions,
+            text="Check for Missing Fixes",
+            style="Cyan.TButton",
+            command=self.start_deep_scan,
         )
-        self.btn_run_one.pack(side="left", padx=3)
+        self.btn_deep_scan.pack(side="right")
 
-        self.btn_backup = ttk.Button(bar, text="Create Restore Point", command=self._do_restore_point)
-        self.btn_backup.pack(side="left", padx=3)
+        # Secondary utility bar
+        subbar = ttk.Frame(self.tab_wizard)
+        subbar.pack(fill="x", pady=(0, 6))
+        self.btn_run_one = ttk.Button(subbar, text="Fix Highlighted Row Only", command=self.run_selected_item_only, state="disabled")
+        self.btn_run_one.pack(side="left", padx=2)
+        ttk.Button(subbar, text="Save Safety Restore Point", command=self._do_restore_point).pack(side="left", padx=4)
+        self.btn_watch = ttk.Button(subbar, text="Auto-Install Downloaded Updates (.msu): OFF", command=self.toggle_msu_watcher)
+        self.btn_watch.pack(side="right", padx=2)
+        HoverTip(self.btn_watch, "When ON, any Microsoft .msu patch you download in your browser is installed automatically after you click Yes.")
 
-        self.btn_watch = ttk.Button(bar, text="Auto-Watch Downloads (.msu): OFF", command=self.toggle_msu_watcher)
-        self.btn_watch.pack(side="right", padx=3)
-        HoverTip(self.btn_watch, "When ON, any Microsoft .msu patch you download in your browser is detected and installed automatically after you click Yes.")
-
-        # Split pane: Top = Scan Results + Needed Patches | Bottom = Live Neon Log
+        # Split pane: Top = Scan Table + Checklist | Bottom = Live Progress & Plain-English Log
         paned = ttk.PanedWindow(self.tab_wizard, orient="vertical")
         paned.pack(fill="both", expand=True)
 
         top_split = ttk.PanedWindow(paned, orient="horizontal")
         paned.add(top_split, weight=3)
 
-        # Left: Full System Deep Scan Table
-        scan_frame = ttk.LabelFrame(top_split, text="System Deep Scan Results (All Windows 7 Editions)", padding=4)
+        # Left: Deep System Check Results
+        scan_frame = ttk.LabelFrame(top_split, text="Your Windows 7 System Health (14 Deep Checks)", padding=4)
         cols = ("status", "item", "detail")
         self.health_tree = ttk.Treeview(scan_frame, columns=cols, show="headings", height=10)
         self.health_tree.heading("status", text="Status")
-        self.health_tree.heading("item", text="Windows 7 Component")
-        self.health_tree.heading("detail", text="What We Found")
+        self.health_tree.heading("item", text="System Check")
+        self.health_tree.heading("detail", text="Result")
         self.health_tree.column("status", width=65, anchor="center")
-        self.health_tree.column("item", width=250)
+        self.health_tree.column("item", width=255)
         self.health_tree.column("detail", width=290)
         self.health_tree.tag_configure("PASS", foreground=PALETTE["pass"])
         self.health_tree.tag_configure("WARN", foreground=PALETTE["warn"])
@@ -207,8 +533,8 @@ class RabbitsUniversalRevivalPatcher:
         self.health_tree.bind("<<TreeviewSelect>>", self._on_health_select)
         top_split.add(scan_frame, weight=3)
 
-        # Right: Automated Patch Plan Checklist
-        plan_frame = ttk.LabelFrame(top_split, text="Needed Patches & Auto-Install Checklist", padding=6)
+        # Right: Windows-Update-Style Checklist
+        plan_frame = ttk.LabelFrame(top_split, text="Updates & Fixes Ready to Install", padding=6)
         self.plan_canvas = tk.Canvas(plan_frame, bg=PALETTE["panel"], highlightthickness=0)
         plan_vsb = ttk.Scrollbar(plan_frame, orient="vertical", command=self.plan_canvas.yview)
         self.plan_inner = tk.Frame(self.plan_canvas, bg=PALETTE["panel"])
@@ -219,17 +545,17 @@ class RabbitsUniversalRevivalPatcher:
         plan_vsb.pack(side="right", fill="y")
         top_split.add(plan_frame, weight=2)
 
-        # Bottom: Live View Patching Terminal + Progress Bar
-        log_frame = ttk.LabelFrame(paned, text="Live Patching & Download Console Log", padding=6)
+        # Bottom: Live Progress + Activity Feed
+        log_frame = ttk.LabelFrame(paned, text="Live Activity Feed (Watch Every Step As It Runs)", padding=6)
         prog_row = ttk.Frame(log_frame)
         prog_row.pack(fill="x", pady=(0, 4))
         self.prog_var = tk.IntVar(value=0)
         self.prog_bar = ttk.Progressbar(prog_row, variable=self.prog_var, maximum=100)
         self.prog_bar.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        self.prog_lbl = ttk.Label(prog_row, text="Ready — click '1. Deep Scan My Windows 7 PC'", style="Muted.TLabel")
+        self.prog_lbl = ttk.Label(prog_row, text="Starting check...", style="Muted.TLabel")
         self.prog_lbl.pack(side="right")
 
-        self.wizard_log = tk.Text(log_frame, wrap="word", height=9)
+        self.wizard_log = tk.Text(log_frame, wrap="word", height=8)
         style_text_widget(self.wizard_log, mono=True)
         log_vsb = ttk.Scrollbar(log_frame, orient="vertical", command=self.wizard_log.yview)
         self.wizard_log.configure(yscrollcommand=log_vsb.set)
@@ -238,10 +564,10 @@ class RabbitsUniversalRevivalPatcher:
         paned.add(log_frame, weight=2)
 
         self._health_map = {}
-        self.log_wizard("Welcome to Rabbit's Windows 7 Universal Revival Patcher v3.0!", "magenta")
-        self.log_wizard(f"Detected System: {self.sys_profile['summary']}", "cyan")
-        self.log_wizard(f"Downloads Cache Folder: {get_patch_cache_dir()}", "muted")
-        self.root.after(250, self.start_deep_scan)
+        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v4.0 ready!", "cyan")
+        self.log_wizard(f"System: {self.sys_profile['summary']}", "muted")
+        self.log_wizard(f"Downloads folder for updates: {get_patch_cache_dir()}", "muted")
+        self.after(200, self.start_deep_scan)
 
     def log_wizard(self, msg, tag=None):
         def _write():
@@ -256,7 +582,7 @@ class RabbitsUniversalRevivalPatcher:
                     chosen = "warn"
                 elif "[fail]" in low or "error" in low:
                     chosen = "fail"
-                elif ">>>" in msg or "[reg]" in low or "[cert]" in low or "[wusa]" in low:
+                elif ">>>" in msg or "[reg]" in low or "[cert]" in low or "[update]" in low:
                     chosen = "magenta"
                 elif "[net]" in low or "[run]" in low or "[watch]" in low:
                     chosen = "cyan"
@@ -265,30 +591,33 @@ class RabbitsUniversalRevivalPatcher:
             else:
                 self.wizard_log.insert("end", line)
             self.wizard_log.see("end")
-        self.root.after(0, _write)
+        self.after(0, _write)
 
     def _set_progress(self, pct, status_text):
         def _upd():
             self.prog_var.set(max(0, min(100, int(pct))))
             self.prog_lbl.config(text=status_text)
-        self.root.after(0, _upd)
+        self.after(0, _upd)
 
     def start_deep_scan(self):
         if self._busy:
             return
         self._busy = True
         self.btn_deep_scan.config(state="disabled")
-        self._set_progress(15, "Deep scanning Windows 7 system files & registry...")
-        self.log_wizard(">>> Starting Deep Universal Windows 7 Scan...", "cyan")
+        self.shield_stripe.config(bg=PALETTE["cyan"])
+        self.lbl_banner_title.config(text="Scanning your Windows 7 PC for missing updates and fixes...")
+        self.lbl_banner_sub.config(text="Checking all Windows 7 patches, app libraries, certificates, and compatibility engines...")
+        self._set_progress(20, "Scanning Windows 7 system files & settings...")
+        self.log_wizard(">>> Scanning your Windows 7 PC...", "cyan")
 
         def worker():
             try:
                 results = run_health_checks(log_cb=lambda m: self.log_wizard(m))
                 plan = build_patch_plan(results)
-                self.root.after(0, lambda: self._finish_deep_scan(results, plan))
+                self.after(0, lambda: self._finish_deep_scan(results, plan))
             except Exception as e:
-                self.log_wizard(f"[ERROR] Deep scan failed: {e}", "fail")
-                self.root.after(0, self._unlock_busy)
+                self.log_wizard(f"[ERROR] Scan failed: {e}", "fail")
+                self.after(0, self._unlock_busy)
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -305,16 +634,23 @@ class RabbitsUniversalRevivalPatcher:
         fails = sum(1 for r in results if r["status"] == "FAIL")
         warns = sum(1 for r in results if r["status"] == "WARN")
         if plan:
-            self.btn_run_all.config(state="normal")
-            self._set_progress(100, f"Scan done: {fails} critical, {warns} recommended — {len(plan)} patch(es) ready!")
-            self.log_wizard(
-                f"[OK] Scan finished! Found {len(plan)} patch/download step(s) needed. Review the checklist and click '2. Confirm & Install All Needed Patches'.",
-                "ok",
-            )
+            self.btn_run_all.config(state="normal", text=f"Install All Needed Fixes ({len(plan)})")
+            if fails > 0:
+                self.shield_stripe.config(bg=PALETTE["fail"])
+                self.lbl_banner_title.config(text=f"{fails} important fix(es) and {warns} recommended update(s) are available")
+            else:
+                self.shield_stripe.config(bg=PALETTE["warn"])
+                self.lbl_banner_title.config(text=f"{len(plan)} recommended Windows 7 update(s) are available")
+            self.lbl_banner_sub.config(text="Review the checked list on the right, then click 'Install All Needed Fixes' to begin.")
+            self._set_progress(100, f"Scan complete: {len(plan)} update(s) ready to install.")
+            self.log_wizard(f"[OK] Scan finished! {len(plan)} fix(es) ready. Click 'Install All Needed Fixes' when ready.", "ok")
         else:
-            self.btn_run_all.config(state="disabled")
-            self._set_progress(100, "Awesome! Your Windows 7 system passed every core check!")
-            self.log_wizard("[OK] Your Windows 7 PC passed every core check! You are fully patched.", "ok")
+            self.btn_run_all.config(state="disabled", text="Up to Date")
+            self.shield_stripe.config(bg=PALETTE["pass"])
+            self.lbl_banner_title.config(text="Your Windows 7 PC is up to date!")
+            self.lbl_banner_sub.config(text="All core Windows 7 patches, app libraries, certificates, and VxKex passed.")
+            self._set_progress(100, "Everything looks great — no critical fixes needed!")
+            self.log_wizard("[OK] All 14 Windows 7 checks passed! Your system is ready for modern apps.", "ok")
         self._unlock_busy()
 
     def _render_health_table(self):
@@ -325,7 +661,8 @@ class RabbitsUniversalRevivalPatcher:
         for row in self.health_results:
             label = row["name"] if pro else row.get("plain_name", row["name"])
             status = row["status"]
-            iid = self.health_tree.insert("", "end", values=(status, label, row["detail"]), tags=(status,))
+            friendly_status = {"PASS": "OK", "FAIL": "NEEDED", "WARN": "UPDATE", "INFO": "INFO"}.get(status, status) if not pro else status
+            iid = self.health_tree.insert("", "end", values=(friendly_status, label, row["detail"]), tags=(status,))
             self._health_map[iid] = row
 
     def _render_patch_plan(self):
@@ -337,13 +674,13 @@ class RabbitsUniversalRevivalPatcher:
         if not self.patch_plan:
             tk.Label(
                 self.plan_inner,
-                text="All core Windows 7 patches, runtimes & VxKex are already in place!\n\nCheck Tab 6 if you want modern browsers (Supermium / r3dfox).",
+                text="All core Windows 7 updates and app libraries are already installed!\n\nOpen Tab 6 anytime to install Supermium or r3dfox browsers.",
                 bg=PALETTE["panel"],
                 fg=PALETTE["pass"],
                 wraplength=340,
                 justify="left",
                 font=("Segoe UI", 9, "bold"),
-                pady=10,
+                pady=12,
             ).pack(anchor="w")
             return
 
@@ -362,10 +699,10 @@ class RabbitsUniversalRevivalPatcher:
                 text=f"{idx}. {item['title']}",
                 variable=var,
                 bg=PALETTE["card"],
-                fg=PALETTE["cyan"] if item["priority"] == "CRITICAL" else PALETTE["text"],
+                fg=PALETTE["text"],
                 selectcolor=PALETTE["input"],
                 activebackground=PALETTE["card"],
-                activeforeground=PALETTE["magenta"],
+                activeforeground=PALETTE["cyan"],
                 font=("Segoe UI", 9, "bold"),
                 anchor="w",
                 wraplength=310,
@@ -379,20 +716,16 @@ class RabbitsUniversalRevivalPatcher:
                 text=desc,
                 bg=PALETTE["card"],
                 fg=PALETTE["muted"],
-                wraplength=320,
+                wraplength=325,
                 justify="left",
                 font=("Segoe UI", 8),
             ).pack(anchor="w", pady=(2, 4))
 
             btn_row = tk.Frame(card, bg=PALETTE["card"])
             btn_row.pack(fill="x")
-            tag_color = PALETTE["fail"] if item["priority"] == "CRITICAL" else PALETTE["warn"]
-            tk.Label(btn_row, text=f"[{item['priority']} • {item['category']}]", bg=PALETTE["card"], fg=tag_color, font=("Segoe UI", 8, "bold")).pack(side="left")
-            ttk.Button(
-                btn_row,
-                text="Install Now",
-                command=lambda a=aid: self._run_single_action_confirmed(a),
-            ).pack(side="right")
+            tag_color = PALETTE["fail"] if item["priority"] == "Important" else PALETTE["warn"]
+            tk.Label(btn_row, text=f"{item['priority']}  •  {item['category']}", bg=PALETTE["card"], fg=tag_color, font=("Segoe UI", 8, "bold")).pack(side="left")
+            ttk.Button(btn_row, text="Install", command=lambda a=aid: self._run_single_action_confirmed(a)).pack(side="right")
 
     def _refresh_labels_for_mode(self):
         self._render_health_table()
@@ -404,10 +737,7 @@ class RabbitsUniversalRevivalPatcher:
             self.btn_run_one.config(state="disabled")
             return
         row = self._health_map.get(sel[0])
-        if row and row.get("action_id"):
-            self.btn_run_one.config(state="normal")
-        else:
-            self.btn_run_one.config(state="disabled")
+        self.btn_run_one.config(state="normal" if (row and row.get("action_id")) else "disabled")
 
     def run_selected_item_only(self):
         sel = self.health_tree.selection()
@@ -419,15 +749,15 @@ class RabbitsUniversalRevivalPatcher:
 
     def _run_single_action_confirmed(self, action_id):
         if self._busy:
-            messagebox.showinfo("Busy", "A patch step is already running. Please wait a moment.")
+            messagebox.showinfo("Please Wait", "An update is already running right now.")
             return
         item = PATCH_CATALOG.get(action_id)
         if not item:
             return
         if not messagebox.askyesno(
-            "Confirm Patch / Download",
-            f"Ready to run:\n\n  • {item['title']}\n\n"
-            f"What this does:\n{item['plain_desc']}\n\nContinue?",
+            "Confirm This Fix",
+            f"Ready to install:\n\n  • {item['title']}\n\n"
+            f"What this does:\n{item['plain_desc']}\n\nGo ahead?",
         ):
             return
         self._execute_action_list([action_id], ask_restore=False)
@@ -437,35 +767,30 @@ class RabbitsUniversalRevivalPatcher:
             return
         chosen = [item["id"] for item in self.patch_plan if self.plan_vars.get(item["id"], tk.BooleanVar(value=False)).get()]
         if not chosen:
-            messagebox.showinfo("Nothing Checked", "Check at least one item in the Needed Patches checklist first.")
+            messagebox.showinfo("Nothing Checked", "Check at least one update in the list on the right first.")
             return
 
         summary_lines = [f"  {i}. {PATCH_CATALOG[aid]['title']}" for i, aid in enumerate(chosen, 1)]
         msg = (
-            f"Rabbit's Universal Revival Patcher will apply {len(chosen)} checked step(s):\n\n"
+            f"Ready to install {len(chosen)} checked Windows 7 fix(es):\n\n"
             + "\n".join(summary_lines)
-            + "\n\nEvery registry edit and download will appear live in the console log.\n"
-            + "Do you confirm and want to continue?"
+            + "\n\nYou can watch every step live in the Activity Feed below.\n"
+            + "Continue?"
         )
-        if not messagebox.askyesno("Confirm Universal Windows 7 Patching", msg):
+        if not messagebox.askyesno("Confirm Windows 7 Updates", msg):
             return
 
-        do_restore = messagebox.askyesno(
-            "Safety Backup First?",
-            "Create a Windows System Restore Point before patching? (Recommended)",
-        )
-        self._execute_action_list(chosen, ask_restore=do_restore)
+        self._execute_action_list(chosen, ask_restore=False)
 
     def _execute_action_list(self, action_ids, ask_restore=False):
         self._busy = True
         self.btn_deep_scan.config(state="disabled")
         self.btn_run_all.config(state="disabled")
 
-        # Turn on Downloads watcher automatically if any ms_catalog KB is in the list
         has_msu = any(PATCH_CATALOG.get(a, {}).get("mode") == "ms_catalog" for a in action_ids)
         if has_msu and not self.msu_watcher.is_running:
             self.msu_watcher.start()
-            self.btn_watch.config(text="Auto-Watch Downloads (.msu): ON")
+            self.btn_watch.config(text="Auto-Install Downloaded Updates (.msu): ON")
 
         def worker():
             try:
@@ -473,7 +798,7 @@ class RabbitsUniversalRevivalPatcher:
                 step_num = 0
                 if ask_restore:
                     step_num += 1
-                    self._set_progress(5, "Creating Windows System Restore Point...")
+                    self._set_progress(5, "Saving Windows Safety Restore Point...")
                     ok, rmsg = create_restore_point(log_cb=lambda m: self.log_wizard(m))
                     self.log_wizard(("[OK] " if ok else "[WARN] ") + rmsg)
 
@@ -481,23 +806,23 @@ class RabbitsUniversalRevivalPatcher:
                     step_num += 1
                     base_pct = int(((step_num - 1) / float(max(1, total_steps))) * 100)
                     title = PATCH_CATALOG[aid]["title"]
-                    self._set_progress(base_pct, f"Step {step_num}/{total_steps}: {title}")
+                    self._set_progress(base_pct, f"Step {step_num} of {total_steps}: {title}")
 
                     def on_dl_prog(pct, done_b, tot_b):
                         mb_done = done_b / (1024.0 * 1024.0)
                         if tot_b > 0:
                             mb_tot = tot_b / (1024.0 * 1024.0)
-                            self._set_progress(pct, f"Downloading {title}: {mb_done:.1f} / {mb_tot:.1f} MB ({pct}%)")
+                            self._set_progress(pct, f"Downloading: {mb_done:.1f} / {mb_tot:.1f} MB ({pct}%)")
                         else:
-                            self._set_progress(50, f"Downloading {title}: {mb_done:.1f} MB...")
+                            self._set_progress(50, f"Downloading: {mb_done:.1f} MB...")
 
                     ok, amsg = run_patch_action(aid, log_cb=lambda m: self.log_wizard(m), progress_cb=on_dl_prog)
                     self.log_wizard(("[OK] " if ok else "[WARN] ") + amsg)
 
-                self._set_progress(100, "All selected steps processed! Re-scan after installers finish.")
-                self.log_wizard(">>> Patch batch complete! Click '1. Deep Scan My Windows 7 PC' after installers finish or reboot.", "ok")
+                self._set_progress(100, "All selected updates started! Click 'Check for Missing Fixes' once setups finish.")
+                self.log_wizard(">>> All selected updates processed! Click 'Check for Missing Fixes' once finished (or after restarting).", "ok")
             finally:
-                self.root.after(0, self._unlock_after_batch)
+                self.after(0, self._unlock_after_batch)
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -510,36 +835,36 @@ class RabbitsUniversalRevivalPatcher:
     def toggle_msu_watcher(self):
         if self.msu_watcher.is_running:
             self.msu_watcher.stop()
-            self.btn_watch.config(text="Auto-Watch Downloads (.msu): OFF")
+            self.btn_watch.config(text="Auto-Install Downloaded Updates (.msu): OFF")
         else:
             self.msu_watcher.start()
-            self.btn_watch.config(text="Auto-Watch Downloads (.msu): ON")
+            self.btn_watch.config(text="Auto-Install Downloaded Updates (.msu): ON")
 
     def _on_msu_found_in_downloads(self, msu_path):
         def _prompt():
             fname = os.path.basename(msu_path)
-            self.log_wizard(f"[WATCH] Detected finished Microsoft Update download: {fname}", "cyan")
+            self.log_wizard(f"[WATCH] Finished download detected: {fname}", "cyan")
             if messagebox.askyesno(
-                "Microsoft Update Downloaded!",
-                f"Detected finished download in your Downloads folder:\n\n  {fname}\n\n"
-                "Run Windows Update Installer (wusa.exe) automatically now?",
+                "Microsoft Update Ready to Install!",
+                f"We noticed you just downloaded this Windows 7 update:\n\n  {fname}\n\n"
+                "Install it automatically right now?",
             ):
                 def _inst():
                     ok, msg = install_msu_file(msu_path, log_cb=lambda m: self.log_wizard(m))
                     self.log_wizard(("[OK] " if ok else "[WARN] ") + msg)
                 threading.Thread(target=_inst, daemon=True).start()
-        self.root.after(0, _prompt)
+        self.after(0, _prompt)
 
     def _do_restore_point(self):
-        self.log_wizard(">>> Creating Windows System Restore Point...", "cyan")
+        self.log_wizard(">>> Saving a Windows 7 Safety Restore Point...", "cyan")
         def worker():
             ok, msg = create_restore_point(log_cb=lambda m: self.log_wizard(m))
             self.log_wizard(("[OK] " if ok else "[WARN] ") + msg)
-            self.root.after(0, lambda: messagebox.showinfo("Restore Point", msg) if ok else messagebox.showerror("Restore Point", msg))
+            self.after(0, lambda: messagebox.showinfo("Safety Backup", msg) if ok else messagebox.showerror("Safety Backup", msg))
         threading.Thread(target=worker, daemon=True).start()
 
     # ==================================================================
-    # TAB 2: Fix a Broken App (DLL Scanner)
+    # TAB 2..6
     # ==================================================================
     def _build_triage_tab(self, initial_scan_file):
         self.triage_panel = DllTriagePanel(
@@ -550,13 +875,10 @@ class RabbitsUniversalRevivalPatcher:
         )
         self.triage_panel.pack(fill="both", expand=True)
 
-    # ==================================================================
-    # TAB 3: Look Up an Error Message
-    # ==================================================================
     def _build_error_tab(self):
         ttk.Label(
             self.tab_errors,
-            text="Got an error popup? Type or paste the error code (like 0xc000007b), missing DLL name, or popup wording below for plain-English steps:",
+            text="Got an error popup? Type or paste the error code (like 0xc000007b), missing file name, or popup text below for plain-English steps:",
             style="Muted.TLabel",
         ).pack(anchor="w")
 
@@ -566,8 +888,8 @@ class RabbitsUniversalRevivalPatcher:
         ent = ttk.Entry(qrow, textvariable=self.err_query, font=("Segoe UI", 10))
         ent.pack(side="left", fill="x", expand=True, padx=(0, 6))
         ent.bind("<Return>", lambda e: self.lookup_error())
-        ttk.Button(qrow, text="Find Step-by-Step Fix", style="Primary.TButton", command=self.lookup_error).pack(side="left", padx=2)
-        ttk.Button(qrow, text="Show All Built-in Fixes", command=self.show_all_fixes).pack(side="left", padx=2)
+        ttk.Button(qrow, text="Find Plain-English Fix", style="Primary.TButton", command=self.lookup_error).pack(side="left", padx=2)
+        ttk.Button(qrow, text="Show All Fixes", command=self.show_all_fixes).pack(side="left", padx=2)
 
         qbtns = ttk.Frame(self.tab_errors)
         qbtns.pack(fill="x", pady=(0, 6))
@@ -588,8 +910,8 @@ class RabbitsUniversalRevivalPatcher:
             ).pack(side="left", padx=2)
 
         self.err_tree = ttk.Treeview(self.tab_errors, columns=("cat", "title"), show="headings", height=6)
-        self.err_tree.heading("cat", text="Category")
-        self.err_tree.heading("title", text="Matching Fix Guide (Click to view instructions)")
+        self.err_tree.heading("cat", text="Topic")
+        self.err_tree.heading("title", text="Fix Guide (Click any row to read easy steps)")
         self.err_tree.column("cat", width=185)
         self.err_tree.column("title", width=840)
         self.err_tree.pack(fill="x", pady=(0, 6))
@@ -632,8 +954,8 @@ class RabbitsUniversalRevivalPatcher:
         else:
             self.err_detail.insert(
                 "1.0",
-                f"No exact offline match found for:\n  {query}\n\n"
-                "Click any safe Online Fix Search button below to look up Microsoft Docs, VxKex issues, and Windows 7 guides.",
+                f"No exact built-in match found for:\n  {query}\n\n"
+                "Click a safe Online Fix Search button below to search Microsoft help pages and Windows 7 guides.",
             )
             self._add_online_search_buttons(query)
 
@@ -669,9 +991,6 @@ class RabbitsUniversalRevivalPatcher:
                 command=lambda u=url: webbrowser.open(u),
             ).pack(side="right", padx=3)
 
-    # ==================================================================
-    # TAB 4: Run Win10/11 Apps (VxKex & Services)
-    # ==================================================================
     def _build_vxkex_tab(self):
         def jump_to_scan(exe_path):
             self.nb.select(self.tab_triage)
@@ -680,14 +999,11 @@ class RabbitsUniversalRevivalPatcher:
         self.vxkex_panel = VxKexManagerPanel(self.tab_vxkex, on_scan_exe=jump_to_scan)
         self.vxkex_panel.pack(fill="both", expand=True)
 
-    # ==================================================================
-    # TAB 5: Modern Internet Bridge (TLS 1.3 Sidekick)
-    # ==================================================================
     def _build_tls_tab(self):
         ssl_txt = ssl.OPENSSL_VERSION if ssl else "SSL unavailable"
         ttk.Label(
             self.tab_tls,
-            text=f"Modern Internet Bridge ({ssl_txt}) — Lets older Windows 7 apps talk to modern TLS 1.3 HTTPS websites safely.",
+            text=f"Modern Internet Bridge ({ssl_txt}) — Helps older Windows 7 programs connect to modern HTTPS websites.",
             style="Section.TLabel",
         ).pack(anchor="w", pady=(0, 6))
 
@@ -700,7 +1016,7 @@ class RabbitsUniversalRevivalPatcher:
         self.tls_port = tk.StringVar(value=str(DEFAULT_PORT))
         ttk.Entry(ctrl, textvariable=self.tls_port, width=7).pack(side="left", padx=4)
 
-        self.btn_tls_start = ttk.Button(ctrl, text="Turn ON Modern Internet Bridge", style="Primary.TButton", command=self.start_tls)
+        self.btn_tls_start = ttk.Button(ctrl, text="Turn ON Modern Internet Bridge", style="Green.TButton", command=self.start_tls)
         self.btn_tls_start.pack(side="left", padx=4)
         self.btn_tls_stop = ttk.Button(ctrl, text="Turn OFF", command=self.stop_tls, state="disabled")
         self.btn_tls_stop.pack(side="left", padx=4)
@@ -712,16 +1028,16 @@ class RabbitsUniversalRevivalPatcher:
         style_text_widget(self.tls_log, mono=True)
         self.tls_log.pack(fill="both", expand=True)
         self._append_tls_log(
-            "Ready. Click 'Turn ON Modern Internet Bridge' to start listening on http://127.0.0.1:8899\n"
+            "Ready. Click 'Turn ON Modern Internet Bridge' to listen on http://127.0.0.1:8899\n"
             "  * Easy URL mode  : http://127.0.0.1:8899/https://example.com\n"
-            "  * App Proxy mode : Set HTTP_PROXY=http://127.0.0.1:8899 in older apps or scripts"
+            "  * App Proxy mode : Set HTTP_PROXY=http://127.0.0.1:8899 in older apps"
         )
 
     def _append_tls_log(self, msg):
         def _write():
             self.tls_log.insert("end", msg + "\n")
             self.tls_log.see("end")
-        self.root.after(0, _write)
+        self.after(0, _write)
 
     def start_tls(self):
         try:
@@ -750,13 +1066,10 @@ class RabbitsUniversalRevivalPatcher:
         port = self.tls_port.get().strip() or str(DEFAULT_PORT)
         webbrowser.open(f"http://{host}:{port}/health")
 
-    # ==================================================================
-    # TAB 6: Essential Windows 7 Software (1-Click Download & Auto-Run)
-    # ==================================================================
     def _build_apps_tab(self):
         ttk.Label(
             self.tab_apps,
-            text="Need the essential Windows 7 revival programs? Click any card to download the latest official release over TLS 1.3 and launch setup automatically.",
+            text="Click any card below to automatically download the official latest Windows 7 version and start setup for you.",
             style="Muted.TLabel",
             wraplength=1040,
         ).pack(anchor="w", pady=(0, 8))
@@ -796,7 +1109,7 @@ class RabbitsUniversalRevivalPatcher:
             grid_frame.columnconfigure(0, weight=1, minsize=480)
             grid_frame.columnconfigure(1, weight=1, minsize=480)
 
-            tk.Label(card, text=item["category"].upper(), bg=PALETTE["card"], fg=PALETTE["magenta"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
+            tk.Label(card, text=item["category"].upper(), bg=PALETTE["card"], fg=PALETTE["crimson"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
             tk.Label(card, text=item["title"], bg=PALETTE["card"], fg=PALETTE["cyan"], font=("Segoe UI", 10, "bold"), wraplength=440, justify="left").pack(anchor="w", pady=(2, 4))
             tk.Label(card, text=item["plain_desc"], bg=PALETTE["card"], fg=PALETTE["text"], font=("Segoe UI", 9), wraplength=440, justify="left").pack(anchor="w", pady=(0, 8))
 
@@ -807,22 +1120,78 @@ class RabbitsUniversalRevivalPatcher:
             ttk.Button(
                 card,
                 text="Download & Auto-Install",
-                style="Primary.TButton" if aid in ("legacy_update", "vxkex_latest", "vcredist_aio") else "Cyan.TButton",
+                style="Green.TButton" if aid in ("legacy_update", "vxkex_latest", "vcredist_aio") else "Cyan.TButton",
                 command=launch_from_store,
             ).pack(anchor="e")
 
-    def _on_close(self):
+    def shutdown(self):
         if self.msu_watcher.is_running:
             self.msu_watcher.stop()
         if self.tls_server:
             self.tls_server.stop()
+
+
+class RabbitsRevivalShell:
+    """Top-level window that transitions seamlessly from 2-Step Guided Setup into the Main Patcher."""
+
+    def __init__(self, root, initial_scan_file=None, force_setup=False):
+        self.root = root
+        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v4.0")
+        self.root.geometry("1100x760")
+        self.root.minsize(960, 660)
+        apply_rabbit_theme(self.root)
+
+        self.sys_profile = get_system_profile()
+        self.current_view = None
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+        if initial_scan_file:
+            self.show_main(initial_scan_file=initial_scan_file)
+        elif force_setup or not is_setup_completed():
+            self.show_setup()
+        else:
+            self.show_main()
+
+    def _clear_view(self):
+        if self.current_view is not None:
+            if hasattr(self.current_view, "shutdown"):
+                self.current_view.shutdown()
+            self.current_view.destroy()
+            self.current_view = None
+
+    def show_setup(self):
+        self._clear_view()
+        self.current_view = GuidedSetupScreen(
+            self.root,
+            self.sys_profile,
+            on_enter_main=lambda: self.show_main(),
+        )
+        self.current_view.pack(fill="both", expand=True)
+
+    def show_main(self, initial_scan_file=None):
+        self._clear_view()
+        self.current_view = MainRevivalApp(
+            self.root,
+            self.sys_profile,
+            initial_scan_file=initial_scan_file,
+            on_open_setup=self.show_setup,
+        )
+        self.current_view.pack(fill="both", expand=True)
+
+    def _on_close(self):
+        self._clear_view()
         self.root.destroy()
 
 
 def main():
-    initial = sys.argv[1] if len(sys.argv) >= 2 and os.path.isfile(sys.argv[1]) else None
+    force_setup = "--setup" in sys.argv
+    initial = None
+    for arg in sys.argv[1:]:
+        if not arg.startswith("-") and os.path.isfile(arg):
+            initial = arg
+            break
     root = tk.Tk()
-    RabbitsUniversalRevivalPatcher(root, initial_scan_file=initial)
+    RabbitsRevivalShell(root, initial_scan_file=initial, force_setup=force_setup)
     root.mainloop()
 
 
