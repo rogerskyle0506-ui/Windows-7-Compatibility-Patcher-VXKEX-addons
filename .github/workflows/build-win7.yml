@@ -1,4 +1,4 @@
-name: Build Rabbits Win7 Universal Revival Patcher v5
+name: Build Rabbits Win7 Universal Revival Patcher v5.1
 
 on:
   push:
@@ -20,7 +20,7 @@ jobs:
       - name: Verify required source files exist
         shell: cmd
         run: |
-          for %%F in (src\toolkit_hub.py src\auto_patcher.py src\rabbit_theme.py src\menu_music.py src\win7_health.py src\pe_scanner.py src\fix_engine.py src\vxkex_registry.py src\dll_triage.py src\vxkex_manager.py src\tls_sidekick.py data\fix_database.json scripts\make_rabbit_assets.py stub\stub_shim.cpp) do (
+          for %%F in (src\toolkit_hub.py src\auto_patcher.py src\rabbit_theme.py src\menu_music.py src\game_patcher.py src\win7_health.py src\pe_scanner.py src\fix_engine.py src\vxkex_registry.py src\dll_triage.py src\vxkex_manager.py src\tls_sidekick.py data\fix_database.json scripts\make_rabbit_assets.py stub\stub_shim.cpp) do (
             if not exist "%%F" (
               echo ERROR: Missing required file: %%F
               exit /b 1
@@ -77,7 +77,7 @@ jobs:
           set "MUSIC_ARG="
           if exist assets\menu_music.mp3 set MUSIC_ARG=--add-data "assets\menu_music.mp3;assets"
           if exist assets\menu_music.wav set MUSIC_ARG=--add-data "assets\menu_music.wav;assets"
-          pyinstaller --noconfirm --clean --noupx --onefile --windowed --uac-admin --icon assets\rabbit_icon.ico --paths src --paths stub --add-data "data\fix_database.json;data" --add-data "assets\rabbit_icon.ico;assets" --add-data "assets\rabbit_badge.png;assets" --add-data "assets\rabbit_banner.png;assets" %MUSIC_ARG% --add-data "build_stubs\stub_shim_x64.dll;stubs" --add-data "build_stubs\stub_shim_x86.dll;stubs" --collect-data certifi --hidden-import _ssl --hidden-import _tkinter --hidden-import auto_patcher --hidden-import rabbit_theme --hidden-import menu_music --hidden-import win7_health --hidden-import pe_scanner --hidden-import fix_engine --hidden-import vxkex_registry --hidden-import dll_triage --hidden-import vxkex_manager --hidden-import tls_sidekick --name RabbitsWin7UniversalRevivalPatcher src\toolkit_hub.py
+          pyinstaller --noconfirm --clean --noupx --onefile --windowed --uac-admin --icon assets\rabbit_icon.ico --paths src --paths stub --add-data "data\fix_database.json;data" --add-data "assets\rabbit_icon.ico;assets" --add-data "assets\rabbit_badge.png;assets" --add-data "assets\rabbit_banner.png;assets" %MUSIC_ARG% --add-data "build_stubs\stub_shim_x64.dll;stubs" --add-data "build_stubs\stub_shim_x86.dll;stubs" --collect-data certifi --hidden-import _ssl --hidden-import _tkinter --hidden-import auto_patcher --hidden-import rabbit_theme --hidden-import menu_music --hidden-import game_patcher --hidden-import win7_health --hidden-import pe_scanner --hidden-import fix_engine --hidden-import vxkex_registry --hidden-import dll_triage --hidden-import vxkex_manager --hidden-import tls_sidekick --name RabbitsWin7UniversalRevivalPatcher src\toolkit_hub.py
 
       - name: Package clean user download (Single EXE + User README)
         shell: cmd
@@ -88,7 +88,7 @@ jobs:
       - name: Upload Clean User Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Rabbits-Win7-Universal-Revival-Patcher-v5
+          name: Rabbits-Win7-Universal-Revival-Patcher-v5.1
           path: dist/
 
       - name: Create GitHub Release on Tag
