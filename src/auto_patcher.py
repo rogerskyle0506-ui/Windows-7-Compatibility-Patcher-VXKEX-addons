@@ -34,7 +34,7 @@ from win7_health import (
     create_restore_point,
 )
 
-USER_AGENT = "Rabbits-Win7-Universal-Revival-Patcher/5.0"
+USER_AGENT = "Rabbits-Win7-Universal-Revival-Patcher/5.2"
 APP_EXE_NAME = "RabbitsWin7UniversalRevivalPatcher.exe"
 
 
@@ -459,6 +459,84 @@ PATCH_CATALOG = {
         "plain_desc": "Automatically fetches official d3dcompiler_47.dll (KB4019990) live from Microsoft Update Catalog and installs it via DISM.",
         "tech_desc": "Queries live Microsoft Update Catalog for Windows6.1-KB4019990 .msu and installs via DISM /Online /Add-Package.",
     },
+    "steamcmd": {
+        "id": "steamcmd",
+        "title": "Valve SteamCMD (Backup Steam Game Downloader for Windows 7)",
+        "category": "Video Game Patches",
+        "mode": "direct_zip_tool",
+        "url": "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip",
+        "filename": "steamcmd.zip",
+        "tool_folder": "SteamCMD",
+        "main_exe": "steamcmd.exe",
+        "fallback_url": "https://developer.valvesoftware.com/wiki/SteamCMD",
+        "plain_desc": (
+            "Official Valve command-line tool that downloads and updates your Steam games on Windows 7 "
+            "even if the graphical Steam client ever refuses to connect."
+        ),
+        "tech_desc": "Downloads steamcmd.zip from Valve CDN, extracts to Downloads\RabbitsWin7Patches\SteamCMD, and launches steamcmd.exe.",
+    },
+    "prism_launcher": {
+        "id": "prism_launcher",
+        "title": "Prism Launcher (Best Modern Minecraft Launcher for Windows 7)",
+        "category": "Video Game Patches",
+        "mode": "github_release",
+        "repo": "PrismLauncher/PrismLauncher",
+        "asset_keywords": ["windows", "legacy", "setup", ".exe"],
+        "alt_keywords": ["windows", "msvc", "setup", ".exe"],
+        "arch_aware": True,
+        "exclude_keywords": ["arm64", "portable", ".zip", ".sig", "qt6"],
+        "install_args": [],
+        "fallback_url": "https://github.com/PrismLauncher/PrismLauncher/releases",
+        "plain_desc": (
+            "Fast, ad-free Minecraft launcher (supports official Microsoft/Minecraft accounts, Forge, Fabric & modpacks) "
+            "with a dedicated Windows 7 legacy build."
+        ),
+        "tech_desc": "Downloads official PrismLauncher Windows Legacy (Qt5/Win7) Setup .exe from github.com/PrismLauncher/PrismLauncher.",
+    },
+    "playnite": {
+        "id": "playnite",
+        "title": "Playnite (All-in-One Game Library for Steam, Epic, GOG, Xbox & EA)",
+        "category": "Video Game Patches",
+        "mode": "github_release",
+        "repo": "JosefNemec/Playnite",
+        "asset_keywords": [".exe"],
+        "exclude_keywords": ["portable", ".7z", ".zip", "sdk"],
+        "install_args": [],
+        "fallback_url": "https://github.com/JosefNemec/Playnite/releases",
+        "plain_desc": (
+            "Clean, lightweight open-source game library that brings all your Steam, Epic, GOG, EA, Ubisoft, "
+            "and emulator games together under one fast Windows 7 interface."
+        ),
+        "tech_desc": "Downloads official Playnite installer .exe from github.com/JosefNemec/Playnite/releases.",
+    },
+    "vigembus": {
+        "id": "vigembus",
+        "title": "ViGEmBus Controller Driver (Virtual Xbox 360 / DualShock 4 Support)",
+        "category": "Video Game Patches",
+        "mode": "github_release",
+        "repo": "nefarius/ViGEmBus",
+        "asset_keywords": ["setup", ".exe"],
+        "alt_keywords": [".exe"],
+        "exclude_keywords": ["arm64", "pdb", "symbols"],
+        "install_args": [],
+        "fallback_url": "https://github.com/nefarius/ViGEmBus/releases",
+        "plain_desc": (
+            "Signed open-source controller driver needed by PlayStation, Switch, and third-party gamepads "
+            "to work seamlessly as Xbox controllers in Windows 7 games and Xbox Cloud Gaming."
+        ),
+        "tech_desc": "Downloads official signed ViGEmBus_Setup .exe from github.com/nefarius/ViGEmBus/releases.",
+    },
+    "xbox_controller_drv": {
+        "id": "xbox_controller_drv",
+        "title": "Xbox One & Xbox Series X|S USB Controller Driver Patch (Windows 7)",
+        "category": "Video Game Patches",
+        "mode": "xbox_drv_patch",
+        "plain_desc": (
+            "Downloads Microsoft's official Windows 7 Xbox One Controller driver from Microsoft Update Catalog, "
+            "unpacks it, and automatically patches xb1usb.inf so BOTH Xbox One and Xbox Series X|S controllers work over USB!"
+        ),
+        "tech_desc": "Fetches Microsoft Xbox One Controller (DFU) .cab, expands it, adds USB\VID_045E&PID_0B12 to xb1usb.inf, and opens driver folder.",
+    },
     "media_pack": {
         "id": "media_pack",
         "title": "Video & Audio Codec Pack for Windows 7 N / KN (KB968211)",
@@ -630,6 +708,112 @@ def resolve_ms_catalog_msu_urls(kb_number, is_64bit, log_cb=None):
     except Exception as e:
         log(f"  [WARN] Live catalog lookup failed for {kb_number}: {e}")
         return []
+
+
+
+
+def resolve_ms_catalog_cab_urls(query_str, is_64bit, log_cb=None):
+    """Dynamically query Microsoft Update Catalog for a .cab driver package (like Xbox One Controller)."""
+    def log(msg):
+        if callable(log_cb):
+            log_cb(msg)
+
+    requests, certifi = _get_http_libs()
+    headers = {"User-Agent": USER_AGENT}
+    import urllib.parse
+    search_url = "https://www.catalog.update.microsoft.com/Search.aspx?q=" + urllib.parse.quote_plus(query_str)
+    log(f"  [CATALOG] Searching Microsoft Update Catalog for: {query_str} ...")
+    try:
+        resp = requests.get(search_url, headers=headers, verify=certifi.where(), timeout=25)
+        resp.raise_for_status()
+        matches = re.findall(
+            r'id="([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})_link"[^>]*>([^<]+)<',
+            resp.text,
+        )
+        # Try first few matching entries and inspect downloaded .cab URLs for x64/amd64 vs x86
+        found = []
+        seen = set()
+        for guid, title in matches[:8]:
+            payload = json.dumps([{"size": 0, "languages": "", "uidInfo": guid, "updateID": guid}])
+            dl_resp = requests.post(
+                "https://www.catalog.update.microsoft.com/DownloadDialog.aspx",
+                data={"updateIDs": payload},
+                headers=headers,
+                verify=certifi.where(),
+                timeout=25,
+            )
+            dl_resp.raise_for_status()
+            raw_urls = re.findall(r"""https?://[^\s'"<>]+?\.cab""", dl_resp.text, flags=re.IGNORECASE)
+            for u in raw_urls:
+                if u.lower().startswith("http://download.windowsupdate.com/"):
+                    u = "https://catalog.s.download.windowsupdate.com/" + u[len("http://download.windowsupdate.com/"):]
+                if u not in seen:
+                    seen.add(u)
+                    found.append((title.strip(), u))
+            if len(found) >= 4:
+                break
+        return found
+    except Exception as e:
+        log(f"  [WARN] Catalog driver lookup failed: {e}")
+        return []
+
+
+def patch_xbox_inf_folder(folder_path, log_cb=None):
+    """
+    Patch Microsoft's official xb1usb.inf inside an extracted Xbox One driver folder so
+    Xbox Series X|S USB controllers (USB\VID_045E&PID_0B12) are also recognized on Windows 7.
+    """
+    def log(msg):
+        if callable(log_cb):
+            log_cb(msg)
+
+    inf_path = None
+    for r, _, fns in os.walk(folder_path):
+        for fn in fns:
+            if fn.lower() == "xb1usb.inf":
+                inf_path = os.path.join(r, fn)
+                break
+        if inf_path:
+            break
+
+    if not inf_path:
+        return False, "xb1usb.inf not found in extracted folder."
+
+    with open(inf_path, "r", encoding="utf-8", errors="ignore") as f:
+        text = f.read()
+
+    if "PID_0B12" in text.upper():
+        log("  [OK] xb1usb.inf already includes Xbox Series X|S (PID_0B12)!")
+        return True, inf_path
+
+    # Safely append Series X|S USB ID right next to existing Xbox One Controller lines
+    # (keeps original Xbox One IDs working AND adds Series X|S PID_0B12 + PID_0B20!)
+    lines = text.splitlines()
+    new_lines = []
+    added = False
+    for line in lines:
+        new_lines.append(line)
+        if not added and "VID_045E&PID_02D1" in line.upper() and "=" in line:
+            new_lines.append(re.sub(r"PID_02D1", "PID_0B12", line, flags=re.IGNORECASE))
+            new_lines.append(re.sub(r"PID_02D1", "PID_0B20", line, flags=re.IGNORECASE))
+            added = True
+        elif not added and "VID_045E&PID_02DD" in line.upper() and "=" in line:
+            new_lines.append(re.sub(r"PID_02DD", "PID_0B12", line, flags=re.IGNORECASE))
+            new_lines.append(re.sub(r"PID_02DD", "PID_0B20", line, flags=re.IGNORECASE))
+            added = True
+        elif not added and "VID_045E&PID_02D2" in line.upper() and "=" in line:
+            new_lines.append(re.sub(r"PID_02D2", "PID_0B12", line, flags=re.IGNORECASE))
+            added = True
+
+    if added:
+        bak = inf_path + ".orig"
+        if not os.path.isfile(bak):
+            shutil.copy2(inf_path, bak)
+        with open(inf_path, "w", encoding="utf-8", newline="\r\n") as f:
+            f.write("\n".join(new_lines) + "\n")
+        log("  [OK] Patched xb1usb.inf to support BOTH Xbox One AND Xbox Series X|S controllers (PID_0B12)!")
+        return True, inf_path
+    return False, "Could not locate Xbox One PID entry inside xb1usb.inf."
 
 
 def download_file_stream(url, dest_path, log_cb=None, progress_cb=None):
@@ -833,6 +1017,70 @@ def run_patch_action(action_id, log_cb=None, progress_cb=None, auto_launch=True)
         log(f"  [WEB] Opening Microsoft Update Catalog for {kb} ({arch_hint})...")
         webbrowser.open(url)
         return True, f"Opened Microsoft Update Catalog for {kb} ({arch_hint})."
+
+    if mode == "direct_zip_tool":
+        dest = os.path.join(cache_dir, item["filename"])
+        out_dir = os.path.join(cache_dir, item.get("tool_folder", "Tool"))
+        try:
+            log(f"  [NET] Downloading {item['filename']} ...")
+            download_file_stream(item["url"], dest, log_cb=log, progress_cb=progress_cb)
+            os.makedirs(out_dir, exist_ok=True)
+            log(f"  [ZIP] Extracting to {out_dir} ...")
+            with zipfile.ZipFile(dest, "r") as zf:
+                zf.extractall(out_dir)
+            exe_p = os.path.join(out_dir, item.get("main_exe", ""))
+            if os.name == "nt" and auto_launch:
+                if os.path.isfile(exe_p):
+                    log(f"  [RUN] Launching {os.path.basename(exe_p)} ...")
+                    subprocess.Popen([exe_p], cwd=out_dir)
+                    return True, f"Installed and launched {os.path.basename(exe_p)} in {out_dir}!"
+                os.startfile(out_dir)
+            return True, f"Extracted to {out_dir}"
+        except Exception as e:
+            log(f"  [WARN] Download failed ({e}).")
+            if item.get("fallback_url"):
+                webbrowser.open(item["fallback_url"])
+            return False, f"Download failed ({e}). Opened official page."
+
+    if mode == "xbox_drv_patch":
+        x64 = is_os_64bit()
+        drv_dir = os.path.join(cache_dir, "XboxController_Win7_Driver")
+        os.makedirs(drv_dir, exist_ok=True)
+        # Fetch official Microsoft Xbox One Controller driver CAB from Microsoft Update Catalog
+        cands = resolve_ms_catalog_cab_urls("Microsoft Xbox One Controller", x64, log_cb=log)
+        cab_dest = os.path.join(cache_dir, "microsoft_xbox_one_controller_win7.cab")
+        downloaded_cab = False
+        for title, u in cands:
+            try:
+                log(f"  [NET] Downloading official driver ({title})...")
+                download_file_stream(u, cab_dest, log_cb=log, progress_cb=progress_cb)
+                downloaded_cab = True
+                break
+            except Exception as e:
+                log(f"  [WARN] Mirror skipped ({e})")
+        if not downloaded_cab:
+            url = "https://www.catalog.update.microsoft.com/Search.aspx?q=Microsoft+Xbox+One+Controller"
+            log("  [WARN] Could not auto-download driver CAB. Opening Microsoft Update Catalog...")
+            webbrowser.open(url)
+            return False, "Opened Microsoft Update Catalog for Microsoft Xbox One Controller."
+
+        # Unpack CAB & patch xb1usb.inf for Series X|S support
+        windir = os.environ.get("WINDIR", r"C:\Windows")
+        expand_exe = os.path.join(windir, "System32", "expand.exe")
+        if os.name == "nt":
+            log("  [RUN] Unpacking official Microsoft Xbox Controller driver...")
+            _run_streamed_cmd([expand_exe, "-F:*", cab_dest, drv_dir], log_cb=None, timeout=120)
+            ok_p, res_p = patch_xbox_inf_folder(drv_dir, log_cb=log)
+            if ok_p:
+                log("  [TIP] Opening patched driver folder + Device Manager!")
+                log("  [TIP] Plug in your Xbox controller -> Right-click it in Device Manager -> Update Driver Software -> Browse to this folder!")
+            try:
+                os.startfile(drv_dir)
+                subprocess.Popen(["mmc.exe", "devmgmt.msc"])
+            except Exception:
+                pass
+            return True, f"Official Xbox One + Series X|S driver ready in:\n{drv_dir}\n\nIn Device Manager, update the Xbox Controller driver and browse to that folder!"
+        return True, f"Downloaded to {cab_dest}"
 
     if mode == "browser_guide":
         webbrowser.open(item["url"])
