@@ -1,6 +1,50 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "entries": [
+    {
+      "id": "epic_kxnt_ntflushbuffersfileex",
+      "title": "Epic Games Launcher — Missing NtFlushBuffersFileEx in kxnt.dll (VxKex Outdated)",
+      "severity": "critical",
+      "category": "Video Game Patches",
+      "match_dlls": [
+        "kxnt.dll",
+        "kxnt"
+      ],
+      "match_funcs": [
+        "NtFlushBuffersFileEx",
+        "ZwFlushBuffersFileEx"
+      ],
+      "match_errors": [
+        "ntflushbuffersfileex",
+        "zwflushbuffersfileex",
+        "dynamic link library kxnt",
+        "kxnt.dll",
+        "epicgameslauncher.exe",
+        "epic games launcher"
+      ],
+      "summary": "Epic Games Launcher (v2 / late-2026 builds) calls NtFlushBuffersFileEx (a Windows 8+ API). VxKex redirects ntdll calls to kxnt.dll, so an older VxKex build throws 'NtFlushBuffersFileEx could not be located in kxnt'.",
+      "steps": [
+        "1. Open Tab 7 (Video Game Patches -> Epic Games Launcher & Fortnite Patches) in Rabbit's Patcher.",
+        "2. Click '1. Upgrade to VxKex NEXT (Latest)' (or 'Update Official VxKex 1.2.3+') — this updates kxnt.dll and fixes modern game launchers & Steam on Windows 7.",
+        "3. Click '2. Auto-Patch Epic Games Launcher' to apply Win10 Strong Spoof + WebView2 v109 + safe Win7 launch flags (-opengl -SkipBuildPatchPrereq).",
+        "4. If Epic's newest launcher build still blocks Windows 7, click 'Install Heroic Games Launcher' in Tab 7 to sign into your Epic Games account and play your library cleanly on Windows 7.",
+        "5. Note for Fortnite: Fortnite's Easy Anti-Cheat kernel driver requires Windows 10/11 locally, so use the 1-click Cloud Gaming Fortnite button in Tab 7 to play Fortnite right on Windows 7."
+      ],
+      "links": [
+        {
+          "label": "GitHub - VxKex NEXT Latest Releases (YuZhouRen86)",
+          "url": "https://github.com/YuZhouRen86/VxKex-NEXT/releases"
+        },
+        {
+          "label": "GitHub - Official VxKex Latest Releases (i486)",
+          "url": "https://github.com/i486/VxKex/releases"
+        },
+        {
+          "label": "GitHub - Heroic Games Launcher (Epic & GOG Client)",
+          "url": "https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/releases"
+        }
+      ]
+    },
     {
       "id": "kb2999226_ucrt",
       "title": "Universal C Runtime Missing (KB2999226)",
