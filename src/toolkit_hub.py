@@ -61,6 +61,7 @@ from vxkex_manager import VxKexManagerPanel
 from tls_sidekick import TLSSidekickServer, DEFAULT_HOST, DEFAULT_PORT
 from menu_music import MenuMusicPlayer
 from game_patcher import VideoGamePatchesPanel
+from mods_store import ModsStorePanel
 from rabbit_theme import (
     PALETTE,
     apply_rabbit_theme,
@@ -468,7 +469,7 @@ class MainRevivalApp(ttk.Frame):
         self.tab_errors = ttk.Frame(self.nb, padding=8)
         self.tab_vxkex = ttk.Frame(self.nb)
         self.tab_tls = ttk.Frame(self.nb, padding=8)
-        self.tab_apps = ttk.Frame(self.nb, padding=8)
+        self.tab_apps = ttk.Frame(self.nb)
         self.tab_games = ttk.Frame(self.nb)
 
         self.nb.add(self.tab_wizard, text="1. Windows 7 Updater")
@@ -476,7 +477,7 @@ class MainRevivalApp(ttk.Frame):
         self.nb.add(self.tab_errors, text="3. Look Up an Error")
         self.nb.add(self.tab_vxkex, text="4. Windows 10/11 App Mode")
         self.nb.add(self.tab_tls, text="5. Modern Internet Bridge")
-        self.nb.add(self.tab_apps, text="6. Essential Win7 Apps")
+        self.nb.add(self.tab_apps, text="6. Win7 Mods & Power Tools")
         self.nb.add(self.tab_games, text="7. Video Game Patches")
 
         self._build_updater_tab()
@@ -620,7 +621,7 @@ class MainRevivalApp(ttk.Frame):
         paned.add(log_frame, weight=2)
 
         self._health_map = {}
-        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.3 ready!", "cyan")
+        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.4 ready!", "cyan")
         self.log_wizard(f"System: {self.sys_profile['summary']}", "muted")
         self.log_wizard(f"Downloads folder for updates: {get_patch_cache_dir()}", "muted")
         self.after(200, self.start_deep_scan)
@@ -1154,64 +1155,11 @@ class MainRevivalApp(ttk.Frame):
         webbrowser.open(f"http://{host}:{port}/health")
 
     def _build_apps_tab(self):
-        ttk.Label(
+        self.mods_panel = ModsStorePanel(
             self.tab_apps,
-            text="Click any card below to automatically download the official latest Windows 7 version and start setup for you.",
-            style="Muted.TLabel",
-            wraplength=1040,
-        ).pack(anchor="w", pady=(0, 8))
-
-        canvas = tk.Canvas(self.tab_apps, bg=PALETTE["bg"], highlightthickness=0)
-        vsb = ttk.Scrollbar(self.tab_apps, orient="vertical", command=canvas.yview)
-        grid_frame = tk.Frame(canvas, bg=PALETTE["bg"])
-        grid_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=grid_frame, anchor="nw")
-        canvas.configure(yscrollcommand=vsb.set)
-        canvas.pack(side="left", fill="both", expand=True)
-        vsb.pack(side="right", fill="y")
-
-        featured_ids = [
-            "legacy_update",
-            "vxkex_next",
-            "vxkex_latest",
-            "vcredist_aio",
-            "webview2_win7",
-            "dotnet_48",
-            "directx_2010",
-            "supermium_browser",
-            "r3dfox_browser",
-            "reg_tls12",
-            "root_certs",
-        ]
-
-        for idx, aid in enumerate(featured_ids):
-            item = PATCH_CATALOG[aid]
-            card = tk.Frame(
-                grid_frame,
-                bg=PALETTE["card"],
-                padx=12,
-                pady=10,
-                highlightthickness=1,
-                highlightbackground=PALETTE["border"],
-            )
-            card.grid(row=idx // 2, column=idx % 2, sticky="nsew", padx=6, pady=6)
-            grid_frame.columnconfigure(0, weight=1, minsize=480)
-            grid_frame.columnconfigure(1, weight=1, minsize=480)
-
-            tk.Label(card, text=item["category"].upper(), bg=PALETTE["card"], fg=PALETTE["crimson"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
-            tk.Label(card, text=item["title"], bg=PALETTE["card"], fg=PALETTE["cyan"], font=("Segoe UI", 10, "bold"), wraplength=440, justify="left").pack(anchor="w", pady=(2, 4))
-            tk.Label(card, text=item["plain_desc"], bg=PALETTE["card"], fg=PALETTE["text"], font=("Segoe UI", 9), wraplength=440, justify="left").pack(anchor="w", pady=(0, 8))
-
-            def launch_from_store(target_aid=aid):
-                self.nb.select(self.tab_wizard)
-                self._run_single_action_confirmed(target_aid)
-
-            ttk.Button(
-                card,
-                text="Download & Auto-Install",
-                style="Green.TButton" if aid in ("legacy_update", "vxkex_latest", "vcredist_aio", "webview2_win7") else "Cyan.TButton",
-                command=launch_from_store,
-            ).pack(anchor="e")
+            external_log_cb=lambda m: self.log_wizard(m),
+        )
+        self.mods_panel.pack(fill="both", expand=True)
 
     def _build_games_tab(self):
         def trigger_from_games(action_id):
@@ -1242,7 +1190,7 @@ class RabbitsRevivalShell:
 
     def __init__(self, root, initial_scan_file=None, force_setup=False):
         self.root = root
-        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.3")
+        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.4")
         self.root.geometry("1120x740")
         self.root.minsize(1040, 680)
         apply_rabbit_theme(self.root)
