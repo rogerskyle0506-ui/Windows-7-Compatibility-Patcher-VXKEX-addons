@@ -267,20 +267,54 @@ PATCH_CATALOG = {
     },
     "vxkex_latest": {
         "id": "vxkex_latest",
-        "title": "VxKex Engine (Lets Windows 10 & 11 Apps Run on Windows 7)",
+        "title": "VxKex Official Engine v1.2.3+ (Lets Win10/11 Apps Run on Win7)",
         "category": "Windows 10/11 Compatibility",
         "mode": "github_release",
         "repo": "i486/VxKex",
-        "asset_keywords": ["setup", ".exe"],
-        "alt_keywords": [".exe"],
-        "exclude_keywords": ["source", "src", "pdb", "7z"],
+        "asset_keywords": ["release", ".exe"],
+        "alt_keywords": ["setup", ".exe"],
+        "exclude_keywords": ["debug", "source", "src", "pdb", "7z"],
         "install_args": [],
         "fallback_url": "https://github.com/i486/VxKex/releases",
         "plain_desc": (
-            "Installs or updates the VxKex compatibility engine so modern apps and installers "
+            "Installs or updates official VxKex (Release build) so modern apps, browsers, and launchers "
             "made for Windows 10 or 11 can run smoothly on Windows 7."
         ),
-        "tech_desc": "Downloads latest official VxKex installer from github.com/i486/VxKex/releases and starts setup.",
+        "tech_desc": "Downloads latest Release KexSetup .exe from github.com/i486/VxKex/releases and launches setup.",
+    },
+    "vxkex_next": {
+        "id": "vxkex_next",
+        "title": "VxKex NEXT Engine (Latest Community Build — Best for Epic, Steam & Games)",
+        "category": "Video Game Patches",
+        "mode": "github_release",
+        "repo": "YuZhouRen86/VxKex-NEXT",
+        "asset_keywords": ["release", ".exe"],
+        "alt_keywords": ["kexsetup", ".exe"],
+        "exclude_keywords": ["debug", "source", "src", "pdb", "7z"],
+        "install_args": [],
+        "fallback_url": "https://github.com/YuZhouRen86/VxKex-NEXT/releases",
+        "plain_desc": (
+            "Upgrades VxKex to VxKex NEXT (Release build), which fixes Steam, Chromium, 32-bit/64-bit "
+            "propagation bugs, and newer Windows 10/11 APIs in kxnt.dll. Keep your settings checked if updating!"
+        ),
+        "tech_desc": "Downloads latest KexSetup_Release_*.exe from github.com/YuZhouRen86/VxKex-NEXT/releases.",
+    },
+    "heroic_launcher": {
+        "id": "heroic_launcher",
+        "title": "Heroic Games Launcher (Lightweight Epic Games & GOG Client for Win7)",
+        "category": "Video Game Patches",
+        "mode": "github_release",
+        "repo": "Heroic-Games-Launcher/HeroicGamesLauncher",
+        "asset_keywords": ["setup", ".exe"],
+        "alt_keywords": [".exe"],
+        "exclude_keywords": ["arm64", "blockmap", "portable", ".dmg", ".appimage"],
+        "install_args": [],
+        "fallback_url": "https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/releases",
+        "plain_desc": (
+            "Open-source launcher that signs straight into your real Epic Games & GOG accounts and downloads/plays "
+            "your Epic Games library cleanly on Windows 7 + VxKex when Epic's official launcher won't cooperate."
+        ),
+        "tech_desc": "Downloads official Windows Setup .exe from github.com/Heroic-Games-Launcher/HeroicGamesLauncher.",
     },
     "dotnet_48": {
         "id": "dotnet_48",
