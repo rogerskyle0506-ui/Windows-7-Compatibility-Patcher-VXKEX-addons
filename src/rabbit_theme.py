@@ -6,9 +6,9 @@ from tkinter import ttk
 
 # Palette sampled directly from the Skull-Rabbit console artwork (6370.jpg)
 PALETTE = {
-    "bg": "#0C0F14",          # Deep smoky charcoal-black
-    "panel": "#141921",       # Dark riveted console slate
-    "card": "#1B222D",        # Elevated metal panel card
+    "bg": "#0F1215",          # Exact sampled outer studio tone of backgroundoption7.jpg
+    "panel": "#13171D",       # Seamless riveted studio slate
+    "card": "#191F28",        # Elevated dark console card
     "input": "#090B0F",       # Terminal / text box background
     "border": "#2C3748",      # Brushed dark steel border
     "magenta": "#F43F5E",     # Glowing crimson eye / waveform accent (kept key name for compatibility)
@@ -156,11 +156,11 @@ def apply_rabbit_theme(root):
 
     style.configure(
         "Panel.TCheckbutton",
-        background=p["panel"],
+        background=p["bg"],
         foreground=p["text"],
         indicatorcolor=p["input"],
     )
-    style.map("Panel.TCheckbutton", background=[("active", p["panel"])], indicatorcolor=[("selected", p["cyan"])])
+    style.map("Panel.TCheckbutton", background=[("active", p["bg"])], indicatorcolor=[("selected", p["cyan"])])
 
     style.configure(
         "TEntry",
@@ -266,7 +266,7 @@ def style_text_widget(widget, mono=False):
 
 
 def load_banner_photo():
-    """Load assets/rabbit_banner.png for the Welcome / Setup screen if bundled."""
+    """Load assets/rabbit_banner.png if bundled."""
     banner_path = find_asset_path(os.path.join("assets", "rabbit_banner.png"))
     if banner_path:
         try:
@@ -276,69 +276,117 @@ def load_banner_photo():
     return None
 
 
-def build_rabbit_header(parent, title_text, subtitle_text, right_widget_builder=None):
-    """Top header bar displaying the Skull-Rabbit badge + crimson/cyan accent stripe."""
+def load_setup_bg_photo():
+    """Load untouched full-color 1120x630 background (assets/rabbit_bg_setup.png)."""
+    bg_path = find_asset_path(os.path.join("assets", "rabbit_bg_setup.png"))
+    if bg_path:
+        try:
+            return tk.PhotoImage(file=bg_path)
+        except Exception:
+            return None
+    return None
+
+
+def load_header_bg_photo():
+    """Load untouched full-color 1120x132 hero header backdrop (assets/rabbit_header_bg.png)."""
+    hdr_path = find_asset_path(os.path.join("assets", "rabbit_header_bg.png"))
+    if hdr_path:
+        try:
+            return tk.PhotoImage(file=hdr_path)
+        except Exception:
+            return None
+    return None
+
+
+def build_rabbit_header(parent, title_text, subtitle_text, right_widget_builder=None, hero_mode=True):
+    """
+    Seamless Skull-Rabbit Hero Header:
+    - When hero_mode=True and assets/rabbit_header_bg.png is bundled, renders the untouched
+      full-color Skull-Rabbit dead-center (132px tall), placing the title cleanly in the
+      naturally dark left wing and controls in the naturally dark right wing — zero dark overlay,
+      zero boxes hiding the artwork!
+    - When hero_mode=False (compact bar for Guided Setup top strip), renders a clean slim bar.
+    """
     p = PALETTE
-    header = tk.Frame(parent, bg=p["panel"], highlightthickness=0)
+    header = tk.Frame(parent, bg=p["bg"], highlightthickness=0)
     header.pack(fill="x")
 
-    stripe = tk.Canvas(header, height=3, bg=p["panel"], highlightthickness=0)
+    stripe = tk.Canvas(header, height=3, bg=p["bg"], highlightthickness=0)
     stripe.pack(fill="x")
     stripe.create_rectangle(0, 0, 560, 3, fill=p["crimson"], outline="")
-    stripe.create_rectangle(560, 0, 1800, 3, fill=p["cyan"], outline="")
+    stripe.create_rectangle(560, 0, 2200, 3, fill=p["cyan"], outline="")
 
-    inner = tk.Frame(header, bg=p["panel"], padx=12, pady=8)
+    hero_img = load_header_bg_photo() if hero_mode else None
+    if hero_img is not None:
+        hdr_h = hero_img.height()
+        cv = tk.Canvas(header, height=hdr_h, bg=p["bg"], highlightthickness=0, bd=0)
+        cv.pack(fill="x")
+        cv._hero_ref = hero_img
+        img_id = cv.create_image(560, hdr_h // 2, image=hero_img, anchor="center")
+
+        # Left dark wing: crisp title & OS subtitle drawn directly on canvas (no blocking box!)
+        # Split long titles cleanly so text never reaches the Skull-Rabbit in the center!
+        cv.create_text(
+            18,
+            34,
+            text=title_text,
+            fill=p["text"],
+            font=("Segoe UI", 12, "bold"),
+            anchor="w",
+            width=405,
+        )
+        cv.create_text(
+            18,
+            88,
+            text=subtitle_text,
+            fill=p["cyan"],
+            font=("Segoe UI", 8, "bold"),
+            anchor="w",
+            width=405,
+        )
+
+        # Right dark wing: controls docked cleanly at x = width - 16
+        right_win_id = None
+        if callable(right_widget_builder):
+            right_box = tk.Frame(cv, bg=p["bg"])
+            right_widget_builder(right_box)
+            right_win_id = cv.create_window(1104, hdr_h // 2, window=right_box, anchor="e")
+
+        def _on_resize(event):
+            w = max(800, event.width)
+            cv.coords(img_id, w // 2, hdr_h // 2)
+            if right_win_id is not None:
+                cv.coords(right_win_id, w - 16, hdr_h // 2)
+
+        cv.bind("<Configure>", _on_resize)
+        tk.Frame(header, bg=p["border"], height=1).pack(fill="x")
+        return header
+
+    # Compact / fallback header
+    inner = tk.Frame(header, bg=p["bg"], padx=14, pady=7)
     inner.pack(fill="x")
 
-    badge = tk.Canvas(inner, width=60, height=60, bg=p["panel"], highlightthickness=0)
-    badge.pack(side="left", padx=(0, 12))
-
-    badge_path = (
-        find_asset_path(os.path.join("assets", "rabbit_badge.png"))
-        or find_asset_path(os.path.join("assets", "rabbit_logo.png"))
-    )
-    loaded = False
-    if badge_path:
-        try:
-            raw = tk.PhotoImage(file=badge_path)
-            factor = max(1, int(max(raw.width(), raw.height()) / 58))
-            scaled = raw.subsample(factor, factor) if factor > 1 else raw
-            badge._logo_ref = scaled
-            badge.create_image(30, 30, image=scaled)
-            loaded = True
-        except Exception:
-            loaded = False
-
-    if not loaded:
-        badge.create_oval(3, 3, 57, 57, fill="#1B222D", outline=p["cyan"], width=2)
-        badge.create_oval(7, 7, 53, 53, fill="#0C0F14", outline=p["crimson"], width=1)
-        badge.create_polygon(20, 30, 16, 11, 25, 16, 26, 30, fill="#E2E8F0", outline=p["crimson"], width=1)
-        badge.create_polygon(40, 30, 44, 11, 35, 16, 34, 30, fill="#E2E8F0", outline=p["cyan"], width=1)
-        badge.create_oval(17, 26, 43, 48, fill="#E2E8F0", outline=p["border"], width=1)
-        badge.create_oval(22, 34, 28, 39, fill=p["crimson"], outline="")
-        badge.create_oval(32, 34, 38, 39, fill=p["cyan"], outline="")
-
-    text_col = tk.Frame(inner, bg=p["panel"])
+    text_col = tk.Frame(inner, bg=p["bg"])
     text_col.pack(side="left", fill="x", expand=True)
     tk.Label(
         text_col,
         text=title_text,
-        bg=p["panel"],
+        bg=p["bg"],
         fg=p["text"],
-        font=("Segoe UI", 13, "bold"),
+        font=("Segoe UI", 12, "bold"),
         anchor="w",
     ).pack(anchor="w")
     tk.Label(
         text_col,
         text=subtitle_text,
-        bg=p["panel"],
+        bg=p["bg"],
         fg=p["cyan"],
-        font=("Segoe UI", 9),
+        font=("Segoe UI", 8),
         anchor="w",
     ).pack(anchor="w")
 
     if callable(right_widget_builder):
-        right_box = tk.Frame(inner, bg=p["panel"])
+        right_box = tk.Frame(inner, bg=p["bg"])
         right_box.pack(side="right", padx=(8, 0))
         right_widget_builder(right_box)
 
