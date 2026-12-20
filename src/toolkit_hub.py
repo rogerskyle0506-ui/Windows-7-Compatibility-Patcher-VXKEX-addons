@@ -594,7 +594,7 @@ class MainRevivalApp(ttk.Frame):
         paned.add(log_frame, weight=2)
 
         self._health_map = {}
-        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.1 ready!", "cyan")
+        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.2 ready!", "cyan")
         self.log_wizard(f"System: {self.sys_profile['summary']}", "muted")
         self.log_wizard(f"Downloads folder for updates: {get_patch_cache_dir()}", "muted")
         self.after(200, self.start_deep_scan)
@@ -1216,7 +1216,7 @@ class RabbitsRevivalShell:
 
     def __init__(self, root, initial_scan_file=None, force_setup=False):
         self.root = root
-        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.1")
+        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.2")
         self.root.geometry("1100x760")
         self.root.minsize(960, 660)
         apply_rabbit_theme(self.root)
