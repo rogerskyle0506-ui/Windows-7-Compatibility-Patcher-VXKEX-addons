@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "entries": [
     {
       "id": "epic_kxnt_ntflushbuffersfileex",
@@ -42,6 +42,105 @@
         {
           "label": "GitHub - Heroic Games Launcher (Epic & GOG Client)",
           "url": "https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher/releases"
+        }
+      ]
+    },
+    {
+      "id": "steam_win7_cef",
+      "title": "Steam on Windows 7 — steamwebhelper.exe Crash / 'Content Servers Unreachable'",
+      "severity": "high",
+      "category": "Video Game Patches",
+      "match_dlls": [
+        "libcef.dll"
+      ],
+      "match_funcs": [],
+      "match_errors": [
+        "steamwebhelper",
+        "steamwebhelper.exe",
+        "content servers unreachable",
+        "steam.exe",
+        "steam is no longer supported"
+      ],
+      "summary": "Recent Steam client updates use Chromium 126+ in steamwebhelper.exe, which crashes on stock Windows 7 and original VxKex.",
+      "steps": [
+        "1. Open Tab 7 (Video Game Patches -> Steam Patches) in Rabbit's Patcher.",
+        "2. Click 'Upgrade to VxKex NEXT' (v1.2.3.2464+ fixes Steam CEF on Windows 7).",
+        "3. Click 'Auto-Patch Steam (Safe Win7 Mode)' to enable VxKex NEXT on steam.exe & steamwebhelper.exe with child-process protection so your older games still launch cleanly.",
+        "4. Launch Steam using the new 'Steam (Win7 Safe Mode)' Desktop shortcut (-cef-disable-gpu -no-cef-sandbox).",
+        "5. Optional: If you prefer keeping an older working Win7 Steam build frozen, click 'Freeze Steam Auto-Updates (steam.cfg)', or use 'Install SteamCMD' to download/update games anytime."
+      ],
+      "links": [
+        {
+          "label": "GitHub - VxKex NEXT Latest Releases",
+          "url": "https://github.com/YuZhouRen86/VxKex-NEXT/releases"
+        }
+      ]
+    },
+    {
+      "id": "xbox_win7_guide",
+      "title": "Xbox PC App & Xbox Series X|S Controllers on Windows 7",
+      "severity": "medium",
+      "category": "Video Game Patches",
+      "match_dlls": [
+        "xinput1_4.dll"
+      ],
+      "match_funcs": [],
+      "match_errors": [
+        "xbox app",
+        "xbox cloud",
+        "xcloud",
+        "xbox controller",
+        "gaming services",
+        "xb1usb"
+      ],
+      "summary": "Microsoft's Xbox PC App is a Windows 10/11 UWP Store app and cannot run natively on Windows 7 — however Xbox Cloud Gaming (with Better xCloud) and Xbox One / Series X|S controllers work great on Windows 7!",
+      "steps": [
+        "1. Open Tab 7 (Video Game Patches -> Xbox & Controllers).",
+        "2. To play Game Pass & Fortnite on Windows 7, click 'Launch Xbox Cloud Gaming (xCloud)' (works in Supermium or r3dfox) and optionally install 'Better xCloud'.",
+        "3. For Xbox One or Xbox Series X|S USB controllers on Windows 7, click 'Auto-Patch Xbox One & Series X|S Driver' — it downloads Microsoft's official Xbox One driver and patches xb1usb.inf to recognize Xbox Series X|S (PID_0B12).",
+        "4. Click 'Test Controller (joy.cpl)' to verify all buttons and sticks."
+      ],
+      "links": [
+        {
+          "label": "Xbox Cloud Gaming (Play in Browser)",
+          "url": "https://www.xbox.com/play"
+        },
+        {
+          "label": "Better xCloud Official Site",
+          "url": "https://better-xcloud.github.io/"
+        }
+      ]
+    },
+    {
+      "id": "rockstar_battlenet_ea_ubisoft",
+      "title": "Rockstar Games Launcher / Battle.net / EA App / Ubisoft Connect on Windows 7",
+      "severity": "high",
+      "category": "Video Game Patches",
+      "match_dlls": [],
+      "match_funcs": [],
+      "match_errors": [
+        "rockstar games launcher",
+        "battle.net",
+        "blizzard",
+        "ea app",
+        "eadesktop",
+        "ubisoft connect",
+        "uplay",
+        "version of ubisoft connect is too old"
+      ],
+      "summary": "Modern publisher launchers check Windows version numbers and call Win10 APIs; Rockstar also breaks if VxKex leaks into child game processes.",
+      "steps": [
+        "1. Upgrade to VxKex NEXT in Tab 7 first.",
+        "2. Open Tab 7 -> 'Rockstar, Battle.net, EA & Ubisoft' and click the matching 1-click Auto-Patch button:",
+        "   • Rockstar Games Launcher: applies Win10 Spoof with 'Disable VxKex for child processes' ON (critical for GTA V / LA Noire / RDR2).",
+        "   • Battle.net: applies Win10 Spoof + creates a --disable-gpu Desktop shortcut.",
+        "   • EA App: applies Win10 Spoof to EADesktop.exe, EALauncher.exe & EABackgroundService.exe + WebView2 v109.",
+        "   • Ubisoft Connect: applies Win10 Spoof (note: Ubisoft enforces strict server-side client checks — use GeForce NOW if blocked)."
+      ],
+      "links": [
+        {
+          "label": "GitHub - VxKex NEXT Releases",
+          "url": "https://github.com/YuZhouRen86/VxKex-NEXT/releases"
         }
       ]
     },
