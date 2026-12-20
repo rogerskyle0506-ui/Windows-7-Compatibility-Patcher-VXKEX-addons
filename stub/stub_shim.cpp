@@ -7,6 +7,7 @@
 //   - DiscardVirtualMemory / OfferVirtualMemory / ReclaimVirtualMemory
 //   - IsEnclaveTypeSupported
 //   - GetDpiForWindow / GetDpiForSystem / SetProcessDpiAwarenessContext
+//   - NtFlushBuffersFileEx / ZwFlushBuffersFileEx (backed by Win7 ntdll!NtFlushBuffersFile)
 //
 // Add any extra functions from DllTriage's "Generate C++ Stub Code" button
 // inside extern "C" { ... }, push to GitHub, and download the rebuilt DLLs.
@@ -29,6 +30,8 @@
 #pragma comment(linker, "/EXPORT:GetDpiForWindow=_GetDpiForWindow@4")
 #pragma comment(linker, "/EXPORT:GetDpiForSystem=_GetDpiForSystem@0")
 #pragma comment(linker, "/EXPORT:SetProcessDpiAwarenessContext=_SetProcessDpiAwarenessContext@4")
+#pragma comment(linker, "/EXPORT:NtFlushBuffersFileEx=_NtFlushBuffersFileEx@20")
+#pragma comment(linker, "/EXPORT:ZwFlushBuffersFileEx=_ZwFlushBuffersFileEx@20")
 #endif
 
 typedef BOOLEAN (WINAPI *PFN_RtlGenRandom)(PVOID RandomBuffer, ULONG RandomBufferLength);
@@ -126,6 +129,51 @@ __declspec(dllexport) UINT WINAPI GetDpiForSystem(VOID) {
 __declspec(dllexport) BOOL WINAPI SetProcessDpiAwarenessContext(HANDLE value) {
     (void)value;
     return TRUE;
+}
+
+// Safe Win7 fallback for NtFlushBuffersFileEx / ZwFlushBuffersFileEx (Win8+ API used by Epic Games Launcher & Chromium)
+typedef LONG NTSTATUS_T;
+typedef struct _WIN7_IO_STATUS_BLOCK {
+    union {
+        NTSTATUS_T Status;
+        PVOID Pointer;
+    };
+    ULONG_PTR Information;
+} WIN7_IO_STATUS_BLOCK, *PWIN7_IO_STATUS_BLOCK;
+
+typedef NTSTATUS_T (WINAPI *PFN_NtFlushBuffersFile)(HANDLE FileHandle, PWIN7_IO_STATUS_BLOCK IoStatusBlock);
+
+__declspec(dllexport) NTSTATUS_T WINAPI NtFlushBuffersFileEx(
+    HANDLE FileHandle,
+    ULONG Flags,
+    PVOID Parameters,
+    ULONG ParametersSize,
+    PWIN7_IO_STATUS_BLOCK IoStatusBlock
+) {
+    (void)Flags;
+    (void)Parameters;
+    (void)ParametersSize;
+    static PFN_NtFlushBuffersFile pNtFlushBuffersFile = NULL;
+    if (!pNtFlushBuffersFile) {
+        HMODULE hNt = GetModuleHandleA("ntdll.dll");
+        if (hNt) {
+            pNtFlushBuffersFile = (PFN_NtFlushBuffersFile)GetProcAddress(hNt, "NtFlushBuffersFile");
+        }
+    }
+    if (!pNtFlushBuffersFile) {
+        return (NTSTATUS_T)0xC0000002L; // STATUS_NOT_IMPLEMENTED
+    }
+    return pNtFlushBuffersFile(FileHandle, IoStatusBlock);
+}
+
+__declspec(dllexport) NTSTATUS_T WINAPI ZwFlushBuffersFileEx(
+    HANDLE FileHandle,
+    ULONG Flags,
+    PVOID Parameters,
+    ULONG ParametersSize,
+    PWIN7_IO_STATUS_BLOCK IoStatusBlock
+) {
+    return NtFlushBuffersFileEx(FileHandle, Flags, Parameters, ParametersSize, IoStatusBlock);
 }
 
 } // extern "C"
