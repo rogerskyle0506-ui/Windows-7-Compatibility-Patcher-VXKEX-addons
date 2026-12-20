@@ -34,7 +34,7 @@ from win7_health import (
     create_restore_point,
 )
 
-USER_AGENT = "Rabbits-Win7-Universal-Revival-Patcher/5.2"
+USER_AGENT = "Rabbits-Win7-Universal-Revival-Patcher/5.4"
 APP_EXE_NAME = "RabbitsWin7UniversalRevivalPatcher.exe"
 
 
@@ -537,6 +537,379 @@ PATCH_CATALOG = {
         ),
         "tech_desc": "Fetches Microsoft Xbox One Controller (DFU) .cab, expands it, adds USB\VID_045E&PID_0B12 to xb1usb.inf, and opens driver folder.",
     },
+    "mas_tsforge": {
+        "id": "mas_tsforge",
+        "title": "MAS — TSforge Activator (Permanent Win7 BIOS & UEFI + ESU)",
+        "category": "Activation & Revival",
+        "mode": "direct_script",
+        "sub_folder": "MAS",
+        "filename": "MAS_AIO.cmd",
+        "urls": [
+            "https://raw.githubusercontent.com/massgravel/Microsoft-Activation-Scripts/master/MAS/All-In-One-Version-KL/MAS_AIO.cmd",
+            "https://get.activated.win",
+        ],
+        "fallback_url": "https://github.com/massgravel/Microsoft-Activation-Scripts",
+        "plain_desc": (
+            "Modern open-source replacement for Daz Loader (v3.14). Permanently activates Windows 7 offline on BOTH "
+            "Legacy BIOS and modern UEFI/GPT PCs (using TSforge) and unlocks Extended Security Updates (ESU)."
+        ),
+        "tech_desc": "Downloads official MAS_AIO.cmd from massgravel/Microsoft-Activation-Scripts and runs it outside %TEMP%.",
+    },
+    "zeropatch_agent": {
+        "id": "zeropatch_agent",
+        "title": "0patch Agent (Live 0-Day Security Micropatches for Win7 til 2028)",
+        "category": "Security & Privacy",
+        "mode": "direct_exe",
+        "url": "https://dist.0patch.com/download/latestagent",
+        "filename": "0patchInstaller.msi",
+        "install_args": [],
+        "fallback_url": "https://0patch.com/",
+        "plain_desc": (
+            "Installs tiny, rebootless security micropatches that protect Windows 7 against new 0-day threats "
+            "through at least January 2028 (free account registration inside the app)."
+        ),
+        "tech_desc": "Downloads official latest 0patchInstaller.msi directly from dist.0patch.com and launches msiexec.",
+    },
+    "winaero_tweaker": {
+        "id": "winaero_tweaker",
+        "title": "Winaero Tweaker (All-in-One Windows 7 Customization Suite)",
+        "category": "Desktop & Visuals",
+        "mode": "direct_zip_tool",
+        "url": "https://winaero.com/downloads/winaerotweaker.zip",
+        "filename": "winaerotweaker.zip",
+        "tool_folder": "WinaeroTweaker",
+        "main_exe": "WinaeroTweaker",
+        "fallback_url": "https://winaero.com/winaero-tweaker/",
+        "plain_desc": (
+            "Unlocks hundreds of hidden Windows 7 tweaks — Aero border size, custom fonts, right-click menus, "
+            "classic UI controls, and extra speed/privacy switches."
+        ),
+        "tech_desc": "Downloads official winaerotweaker.zip from winaero.com, extracts, and launches the setup .exe.",
+    },
+    "open_shell": {
+        "id": "open_shell",
+        "title": "Open-Shell (Classic Shell Reborn — Start Menu & Explorer Mod)",
+        "category": "Desktop & Visuals",
+        "mode": "github_release",
+        "repo": "Open-Shell/Open-Shell-Menu",
+        "asset_keywords": ["setup", ".exe"],
+        "alt_keywords": [".exe"],
+        "exclude_keywords": ["arm", "pdb", "source"],
+        "install_args": [],
+        "fallback_url": "https://github.com/Open-Shell/Open-Shell-Menu/releases",
+        "plain_desc": (
+            "Upgrades Windows 7's Start Menu and File Explorer with custom Start buttons, classic toolbars, "
+            "and exact folder sizes right in the Explorer status bar."
+        ),
+        "tech_desc": "Downloads latest OpenShellSetup .exe from github.com/Open-Shell/Open-Shell-Menu.",
+    },
+    "taskbar_tweaker": {
+        "id": "taskbar_tweaker",
+        "title": "7+ Taskbar Tweaker (Must-Have Windows 7 Taskbar Mod)",
+        "category": "Desktop & Visuals",
+        "mode": "direct_exe",
+        "url": "https://ramensoftware.com/downloads/7tt_setup.exe",
+        "filename": "7tt_setup.exe",
+        "install_args": [],
+        "fallback_url": "https://ramensoftware.com/7-plus-taskbar-tweaker",
+        "plain_desc": (
+            "Adds scroll-wheel volume over the taskbar, middle-click to close windows, drag-reorder inside grouped tabs, "
+            "and full control over Windows 7 taskbar grouping."
+        ),
+        "tech_desc": "Downloads official 7tt_setup.exe directly from ramensoftware.com and starts installer.",
+    },
+    "rainmeter_win7": {
+        "id": "rainmeter_win7",
+        "title": "Rainmeter 4.5.28 (Final Native Win7 Desktop HUD & Widgets)",
+        "category": "Desktop & Visuals",
+        "mode": "github_release",
+        "repo": "rainmeter/rainmeter",
+        "tag": "v4.5.28.3936",
+        "asset_keywords": [".exe"],
+        "exclude_keywords": ["pdb", "source"],
+        "install_args": [],
+        "fallback_url": "https://github.com/rainmeter/rainmeter/releases/tag/v4.5.28.3936",
+        "plain_desc": (
+            "Adds sleek cyberpunk HUD meters, live CPU/RAM/disk monitors, clocks, and audio visualizers to your Windows 7 "
+            "Desktop (pinned to v4.5.28 since Rainmeter 5.0 dropped Windows 7!)."
+        ),
+        "tech_desc": "Downloads Rainmeter 4.5.28 (last native Win7 release) from github.com/rainmeter/rainmeter.",
+    },
+    "everything_search": {
+        "id": "everything_search",
+        "title": "Everything Search (Instant 0.1-Second File Finder)",
+        "category": "Speed & Control",
+        "mode": "direct_arch_exe",
+        "urls_x64": ["https://www.voidtools.com/Everything-1.4.1.1032.x64-Setup.exe"],
+        "urls_x86": ["https://www.voidtools.com/Everything-1.4.1.1032.x86-Setup.exe"],
+        "filename_x64": "Everything-1.4.1.1032.x64-Setup.exe",
+        "filename_x86": "Everything-1.4.1.1032.x86-Setup.exe",
+        "install_args": [],
+        "fallback_url": "https://www.voidtools.com/downloads/",
+        "plain_desc": (
+            "Finds any file or folder across a 1 TB drive in milliseconds using almost zero RAM — "
+            "massively faster than Windows 7's slow built-in search."
+        ),
+        "tech_desc": "Downloads Voidtools Everything 1.4.1.1032 native x64/x86 Setup .exe.",
+    },
+    "autoruns_sysinternals": {
+        "id": "autoruns_sysinternals",
+        "title": "Microsoft Sysinternals Autoruns (Master Startup & Service Killer)",
+        "category": "Speed & Control",
+        "mode": "direct_zip_tool",
+        "url": "https://download.sysinternals.com/files/Autoruns.zip",
+        "filename": "Autoruns.zip",
+        "tool_folder": "Sysinternals_Autoruns",
+        "main_exe": "Autoruns64.exe" if is_os_64bit() else "Autoruns.exe",
+        "fallback_url": "https://learn.microsoft.com/en-us/sysinternals/downloads/autoruns",
+        "plain_desc": (
+            "Shows every hidden startup program, scheduled task, driver, and background service on Windows 7 "
+            "so you can uncheck bloatware and speed up boot time."
+        ),
+        "tech_desc": "Downloads official Autoruns.zip from download.sysinternals.com, extracts, and launches Autoruns.",
+    },
+    "system_informer": {
+        "id": "system_informer",
+        "title": "System Informer (Task Manager on Steroids — Formerly Process Hacker)",
+        "category": "Speed & Control",
+        "mode": "github_release",
+        "repo": "winsiderss/systeminformer",
+        "asset_keywords": ["setup", ".exe"],
+        "alt_keywords": ["bin", ".zip"],
+        "exclude_keywords": ["arm64", "pdb", "sdk", "symbols"],
+        "install_args": [],
+        "fallback_url": "https://github.com/winsiderss/systeminformer/releases",
+        "plain_desc": (
+            "Deep real-time process, DLL, disk, and network monitor — see which file is locking a folder, "
+            "inspect loaded DLLs, and force-kill frozen programs instantly."
+        ),
+        "tech_desc": "Downloads latest official System Informer release from github.com/winsiderss/systeminformer.",
+    },
+    "shellexview": {
+        "id": "shellexview",
+        "title": "NirSoft ShellExView (Clean Up Bloated Right-Click Menus)",
+        "category": "Speed & Control",
+        "mode": "direct_arch_zip",
+        "url_x64": "https://www.nirsoft.net/utils/shexview-x64.zip",
+        "url_x86": "https://www.nirsoft.net/utils/shexview.zip",
+        "filename_x64": "shexview-x64.zip",
+        "filename_x86": "shexview.zip",
+        "tool_folder": "NirSoft_ShellExView",
+        "main_exe": "shexview.exe",
+        "fallback_url": "https://www.nirsoft.net/utils/shexview.html",
+        "plain_desc": (
+            "Lightweight portable tool that lets you disable slow or broken right-click menu entries added "
+            "by third-party apps so Windows Explorer stays snappy."
+        ),
+        "tech_desc": "Downloads official NirSoft shexview zip (x64/x86), extracts, and runs shexview.exe.",
+    },
+    "bleachbit_win7": {
+        "id": "bleachbit_win7",
+        "title": "BleachBit 4.7.0 (Ad-Free Win7 Junk & Cache Cleaner)",
+        "category": "Speed & Control",
+        "mode": "github_release",
+        "repo": "bleachbit/bleachbit",
+        "tag": "v4.7.0",
+        "asset_keywords": ["setup", ".exe"],
+        "alt_keywords": [".exe"],
+        "exclude_keywords": ["english", ".sig", ".rpm", ".deb"],
+        "install_args": [],
+        "fallback_url": "https://www.bleachbit.org/download/windows",
+        "plain_desc": (
+            "Open-source, zero-ad replacement for CCleaner that safely wipes browser caches, temp files, "
+            "and junk logs (pinned to v4.7.0 — official legacy Windows 7 edition!)."
+        ),
+        "tech_desc": "Downloads BleachBit 4.7.0 (Windows 7 supported branch) from github.com/bleachbit/bleachbit.",
+    },
+    "bcuninstaller_win7": {
+        "id": "bcuninstaller_win7",
+        "title": "Bulk Crap Uninstaller 5.9 (Deep App & Leftover Wiper for Win7)",
+        "category": "Speed & Control",
+        "mode": "github_release",
+        "repo": "Klocman/Bulk-Crap-Uninstaller",
+        "tag": "v5.9",
+        "asset_keywords": ["setup", ".exe"],
+        "alt_keywords": ["portable", ".zip"],
+        "exclude_keywords": ["arm64", ".sig"],
+        "install_args": [],
+        "fallback_url": "https://github.com/Klocman/Bulk-Crap-Uninstaller/releases/tag/v5.9",
+        "plain_desc": (
+            "Completely removes stubborn programs along with their leftover registry entries and hidden AppData folders "
+            "(pinned to v5.9 — final native Windows 7 .NET 4.8 release!)."
+        ),
+        "tech_desc": "Downloads BCUninstaller v5.9 from github.com/Klocman/Bulk-Crap-Uninstaller.",
+    },
+    "simplewall": {
+        "id": "simplewall",
+        "title": "Simplewall Firewall (Total Control Over Which Apps Use Internet)",
+        "category": "Security & Privacy",
+        "mode": "github_release",
+        "repo": "henrypp/simplewall",
+        "asset_keywords": ["setup", ".exe"],
+        "alt_keywords": [".exe"],
+        "exclude_keywords": ["arm64", "pdb", ".sig", ".7z"],
+        "install_args": [],
+        "fallback_url": "https://github.com/henrypp/simplewall/releases",
+        "plain_desc": (
+            "Ultra-lightweight (<1 MB) open-source firewall for Windows 7 SP1 — blocks spyware, telemetry, "
+            "and unwanted apps from accessing the internet unless you click Allow."
+        ),
+        "tech_desc": "Downloads latest official simplewall setup .exe from github.com/henrypp/simplewall (requires KB3063858).",
+    },
+    "openhashtab_win7": {
+        "id": "openhashtab_win7",
+        "title": "OpenHashTab 3.0.2 (Right-Click File Integrity / SHA-256 Checker)",
+        "category": "Security & Privacy",
+        "mode": "github_release",
+        "repo": "namazso/OpenHashTab",
+        "tag": "v3.0.2",
+        "asset_keywords": ["setup", ".exe"],
+        "alt_keywords": [".exe"],
+        "exclude_keywords": ["arm64", "pdb", ".zip"],
+        "install_args": [],
+        "fallback_url": "https://github.com/namazso/OpenHashTab/releases/tag/v3.0.2",
+        "plain_desc": (
+            "Adds a 'Hashes' tab to Windows 7 right-click Properties so you can verify SHA-256 checksums "
+            "on downloaded installers (pinned to v3.0.2 for native Windows 7 support!)."
+        ),
+        "tech_desc": "Downloads OpenHashTab v3.0.2 setup .exe from github.com/namazso/OpenHashTab.",
+    },
+    "sdio_drivers": {
+        "id": "sdio_drivers",
+        "title": "Snappy Driver Installer Origin (Ad-Free Open-Source Driver Finder)",
+        "category": "Drivers & Audio",
+        "mode": "direct_zip_tool",
+        "url": "https://www.glenn.delahoy.com/downloads/sdio/SDIO_1.17.1.822.zip",
+        "filename": "SDIO_Win7.zip",
+        "tool_folder": "SnappyDriverInstallerOrigin",
+        "main_exe": "SDIO_x64" if is_os_64bit() else "SDIO_R",
+        "fallback_url": "https://www.glenn.delahoy.com/snappy-driver-installer-origin/",
+        "plain_desc": (
+            "Clean, zero-adware portable technician tool that detects missing chipset, audio, Wi-Fi, Ethernet, "
+            "and USB drivers on Windows 7 and downloads official matches automatically."
+        ),
+        "tech_desc": "Downloads portable SDIO zip from glenn.delahoy.com, extracts, and launches SDIO.",
+    },
+    "equalizer_apo": {
+        "id": "equalizer_apo",
+        "title": "Equalizer APO (System-Wide Audio Booster & Surround Equalizer)",
+        "category": "Drivers & Audio",
+        "mode": "direct_arch_exe",
+        "urls_x64": ["https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x64-1.4.2.exe/download"],
+        "urls_x86": ["https://sourceforge.net/projects/equalizerapo/files/1.4.2/EqualizerAPO-x86-1.4.2.exe/download"],
+        "filename_x64": "EqualizerAPO-x64-1.4.2.exe",
+        "filename_x86": "EqualizerAPO-x86-1.4.2.exe",
+        "install_args": [],
+        "fallback_url": "https://sourceforge.net/projects/equalizerapo/",
+        "plain_desc": (
+            "Powerful, zero-latency Windows 7 audio equalizer, preamp volume booster, and surround-sound tuner "
+            "that works across every app, browser, and game."
+        ),
+        "tech_desc": "Downloads official Equalizer APO 1.4.2 (Win7-11 compatible) from SourceForge.",
+    },
+    "seven_zip": {
+        "id": "seven_zip",
+        "title": "7-Zip Official (Fast Ad-Free .ZIP / .7Z / .RAR / .CAB Extractor)",
+        "category": "Browsers & Daily Tools",
+        "mode": "github_release",
+        "repo": "ip7z/7zip",
+        "asset_keywords": ["-x64.exe"] if is_os_64bit() else [".exe"],
+        "alt_keywords": [".exe"],
+        "exclude_keywords": ["arm64", "extra", "linux", "mac", ".msi", ".7z"],
+        "install_args": [],
+        "fallback_url": "https://7-zip.org/download.html",
+        "plain_desc": (
+            "Fastest zero-nag archive manager for Windows 7 — unpacks .zip, .rar, .7z, .cab, and .iso files "
+            "right from your right-click menu."
+        ),
+        "tech_desc": "Downloads latest official 7-Zip Windows installer from github.com/ip7z/7zip.",
+    },
+    "mpc_hc": {
+        "id": "mpc_hc",
+        "title": "MPC-HC Media Player (Plays 4K, HEVC, MKV & AV1 Smoothly)",
+        "category": "Browsers & Daily Tools",
+        "mode": "github_release",
+        "repo": "clsid2/mpc-hc",
+        "asset_keywords": [".exe"],
+        "arch_aware": True,
+        "exclude_keywords": ["arm64", ".zip", ".7z", "pdb"],
+        "install_args": [],
+        "fallback_url": "https://github.com/clsid2/mpc-hc/releases",
+        "plain_desc": (
+            "Lightweight, actively updated Media Player Classic fork with built-in LAV Filters — plays almost "
+            "every modern video and audio format effortlessly."
+        ),
+        "tech_desc": "Downloads latest MPC-HC installer from github.com/clsid2/mpc-hc.",
+    },
+    "lockhunter": {
+        "id": "lockhunter",
+        "title": "LockHunter (Unlock & Delete Stubborn 'File In Use' Files)",
+        "category": "Browsers & Daily Tools",
+        "mode": "direct_exe",
+        "url": "https://lockhunter.com/assets/exe/lockhuntersetup_3-4-3.exe",
+        "filename": "lockhuntersetup_3-4-3.exe",
+        "install_args": [],
+        "fallback_url": "https://lockhunter.com/download.htm",
+        "plain_desc": (
+            "Right-click any file Windows 7 refuses to delete ('file is open in another program'), see exactly "
+            "what is locking it, unlock it, and delete it cleanly."
+        ),
+        "tech_desc": "Downloads LockHunter 3.4.3 (Windows 7-11 32/64-bit) from lockhunter.com.",
+    },
+    "wiztree_page": {
+        "id": "wiztree_page",
+        "title": "WizTree Disk Space Analyzer (Find Huge Files in 2 Seconds)",
+        "category": "Speed & Control",
+        "mode": "browser_guide",
+        "url": "https://diskanalyzer.com/download",
+        "plain_desc": "Scans your entire hard drive in seconds using the NTFS table to show exactly what is eating disk space.",
+        "tech_desc": "Opens official WizTree download page (diskanalyzer.com/download).",
+    },
+    "islc_page": {
+        "id": "islc_page",
+        "title": "ISLC (Intelligent Standby List Cleaner — Stops 8GB RAM Stutter)",
+        "category": "Speed & Control",
+        "mode": "browser_guide",
+        "url": "https://www.wagnardsoft.com/forums/viewtopic.php?t=1256",
+        "plain_desc": "Automatically clears Windows 7's cached RAM standby list to stop game and browser hitching on 8 GB RAM PCs.",
+        "tech_desc": "Opens official Wagnardsoft ISLC release page.",
+    },
+    "ddu_page": {
+        "id": "ddu_page",
+        "title": "DDU — Display Driver Uninstaller (Clean GPU Driver Wiper)",
+        "category": "Drivers & Audio",
+        "mode": "browser_guide",
+        "url": "https://www.wagnardsoft.com/display-driver-uninstaller-ddu-",
+        "plain_desc": "Completely removes leftover NVIDIA, AMD, or Intel graphics driver files before doing a clean reinstall.",
+        "tech_desc": "Opens official Wagnardsoft DDU page.",
+    },
+    "nvcleanstall_page": {
+        "id": "nvcleanstall_page",
+        "title": "NVCleanstall (Debloated Telemetry-Free NVIDIA Driver Installer)",
+        "category": "Drivers & Audio",
+        "mode": "browser_guide",
+        "url": "https://www.techpowerup.com/download/techpowerup-nvcleanstall/",
+        "plain_desc": "Lets you install only the clean NVIDIA display + PhysX driver on Windows 7 without GeForce bloat or telemetry.",
+        "tech_desc": "Opens official TechPowerUp NVCleanstall download page.",
+    },
+    "uefiseven_page": {
+        "id": "uefiseven_page",
+        "title": "UefiSeven (Boot Windows 7 on Modern UEFI-Only Motherboards)",
+        "category": "Activation & Revival",
+        "mode": "browser_guide",
+        "url": "https://git.mananet.net/manatails/uefiseven/-/releases",
+        "plain_desc": "Bootloader shim that lets Windows 7 boot cleanly on newer UEFI Class 3 motherboards that removed Legacy CSM.",
+        "tech_desc": "Opens official UefiSeven release archive.",
+    },
+    "ultrauxtheme_page": {
+        "id": "ultrauxtheme_page",
+        "title": "UltraUXThemePatcher (Unlock Custom Dark & Neon Win7 Themes)",
+        "category": "Desktop & Visuals",
+        "mode": "browser_guide",
+        "url": "https://mhoefs.eu/software_uxtheme.php?lang=en",
+        "plain_desc": "Patches Windows 7's theme engine safely so you can install custom third-party dark, cyberpunk, and Aero themes.",
+        "tech_desc": "Opens official UltraUXThemePatcher page (mhoefs.eu).",
+    },
     "media_pack": {
         "id": "media_pack",
         "title": "Video & Audio Codec Pack for Windows 7 N / KN (KB968211)",
@@ -864,7 +1237,11 @@ def run_patch_action(action_id, log_cb=None, progress_cb=None, auto_launch=True)
 
     if mode == "github_release":
         repo = item["repo"]
-        api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+        pin_tag = item.get("tag")
+        if pin_tag:
+            api_url = f"https://api.github.com/repos/{repo}/releases/tags/{pin_tag}"
+        else:
+            api_url = f"https://api.github.com/repos/{repo}/releases/latest"
         log(f"  [NET] Checking for the latest official version from {repo}...")
         try:
             requests, certifi = _get_http_libs()
@@ -906,6 +1283,61 @@ def run_patch_action(action_id, log_cb=None, progress_cb=None, auto_launch=True)
             if fb:
                 webbrowser.open(fb)
             return False, f"Auto-download skipped ({e}). Opened official page."
+
+    if mode == "direct_script":
+        sub_dir = os.path.join(cache_dir, item.get("sub_folder", "Scripts"))
+        os.makedirs(sub_dir, exist_ok=True)
+        dest = os.path.join(sub_dir, item["filename"])
+        last_err = None
+        for u in item.get("urls", []):
+            try:
+                log(f"  [NET] Downloading {item['filename']} ...")
+                download_file_stream(u, dest, log_cb=log, progress_cb=progress_cb)
+                return _launch_downloaded_package(dest, [], log_cb=log, auto_launch=auto_launch)
+            except Exception as e:
+                last_err = e
+                log(f"  [WARN] Mirror skipped ({e}), trying next...")
+        if item.get("fallback_url"):
+            webbrowser.open(item["fallback_url"])
+        return False, f"Direct script download failed ({last_err}). Opened official page."
+
+    if mode == "direct_arch_zip":
+        x64 = is_os_64bit()
+        url = item["url_x64"] if x64 else item["url_x86"]
+        fname = item["filename_x64"] if x64 else item["filename_x86"]
+        dest = os.path.join(cache_dir, fname)
+        out_dir = os.path.join(cache_dir, item.get("tool_folder", "Tool"))
+        try:
+            log(f"  [NET] Downloading {fname} ({'64-bit' if x64 else '32-bit'})...")
+            download_file_stream(url, dest, log_cb=log, progress_cb=progress_cb)
+            os.makedirs(out_dir, exist_ok=True)
+            log(f"  [ZIP] Extracting to {out_dir} ...")
+            with zipfile.ZipFile(dest, "r") as zf:
+                zf.extractall(out_dir)
+            if os.name == "nt" and auto_launch:
+                exe_hint = item.get("main_exe", "").lower()
+                found_exe = None
+                for r, _, fns in os.walk(out_dir):
+                    for fn in fns:
+                        if fn.lower().endswith(".exe"):
+                            if exe_hint and exe_hint in fn.lower():
+                                found_exe = os.path.join(r, fn)
+                                break
+                            if not found_exe:
+                                found_exe = os.path.join(r, fn)
+                    if found_exe and exe_hint and exe_hint in os.path.basename(found_exe).lower():
+                        break
+                if found_exe:
+                    log(f"  [RUN] Launching {os.path.basename(found_exe)} ...")
+                    subprocess.Popen([found_exe], cwd=os.path.dirname(found_exe))
+                    return True, f"Extracted and started {os.path.basename(found_exe)}!"
+                os.startfile(out_dir)
+            return True, f"Extracted to {out_dir}"
+        except Exception as e:
+            log(f"  [WARN] Download failed ({e}).")
+            if item.get("fallback_url"):
+                webbrowser.open(item["fallback_url"])
+            return False, f"Download failed ({e}). Opened official page."
 
     if mode == "direct_exe":
         dest = os.path.join(cache_dir, item["filename"])
@@ -1028,12 +1460,28 @@ def run_patch_action(action_id, log_cb=None, progress_cb=None, auto_launch=True)
             log(f"  [ZIP] Extracting to {out_dir} ...")
             with zipfile.ZipFile(dest, "r") as zf:
                 zf.extractall(out_dir)
-            exe_p = os.path.join(out_dir, item.get("main_exe", ""))
+            hint = item.get("main_exe", "")
+            exe_p = os.path.join(out_dir, hint) if hint else ""
             if os.name == "nt" and auto_launch:
-                if os.path.isfile(exe_p):
+                if not (exe_p and os.path.isfile(exe_p)):
+                    # Search extracted subfolders for matching .exe (handles versioned names like WinaeroTweaker-1.66.exe)
+                    found_any = None
+                    for r, _, fns in os.walk(out_dir):
+                        for fn in sorted(fns):
+                            if fn.lower().endswith(".exe"):
+                                if hint and hint.lower() in fn.lower():
+                                    exe_p = os.path.join(r, fn)
+                                    break
+                                if not found_any:
+                                    found_any = os.path.join(r, fn)
+                        if exe_p and os.path.isfile(exe_p):
+                            break
+                    if not (exe_p and os.path.isfile(exe_p)) and found_any:
+                        exe_p = found_any
+                if exe_p and os.path.isfile(exe_p):
                     log(f"  [RUN] Launching {os.path.basename(exe_p)} ...")
-                    subprocess.Popen([exe_p], cwd=out_dir)
-                    return True, f"Installed and launched {os.path.basename(exe_p)} in {out_dir}!"
+                    subprocess.Popen([exe_p], cwd=os.path.dirname(exe_p))
+                    return True, f"Extracted and started {os.path.basename(exe_p)}!"
                 os.startfile(out_dir)
             return True, f"Extracted to {out_dir}"
         except Exception as e:
@@ -1155,6 +1603,16 @@ def _launch_downloaded_package(file_path, install_args, log_cb=None, auto_launch
 
     if low.endswith(".cab"):
         return install_cab_file(file_path, log_cb=log)
+
+    if low.endswith(".msi"):
+        log(f"  [RUN] Starting MSI Installer: {os.path.basename(file_path)}")
+        subprocess.Popen(["msiexec.exe", "/i", file_path], cwd=os.path.dirname(file_path))
+        return True, f"Opened MSI installer for {os.path.basename(file_path)}!"
+
+    if low.endswith((".cmd", ".bat")):
+        log(f"  [RUN] Launching interactive script: {os.path.basename(file_path)}")
+        subprocess.Popen(["cmd.exe", "/c", file_path], cwd=os.path.dirname(file_path))
+        return True, f"Started {os.path.basename(file_path)}!"
 
     if low.endswith(".exe"):
         cmd = [file_path] + list(install_args or [])
