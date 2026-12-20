@@ -1,9 +1,9 @@
 """
 Bulletproof Windows 7 Background Menu Music Player (Python 3.7 compatible).
 1. Primary: Plays bundled assets/menu_music.wav via Python's built-in winsound.PlaySound
-   (volume 35% pre-baked at build time — zero codec bugs, zero MCI failures, zero mute button).
+   (volume 50% pre-baked at build time — zero codec bugs, zero MCI failures, zero mute button).
 2. Fallback: If only assets/menu_music.mp3 is present, strips any ID3v2.4 header that
-   breaks Windows 7 MCI and plays via winmm.dll mciSendStringW at 35% volume.
+   breaks Windows 7 MCI and plays via winmm.dll mciSendStringW at 50% volume.
 """
 import os
 import sys
@@ -17,7 +17,7 @@ except ImportError:
     winsound = None
 
 MCI_ALIAS = "rabbit_menu_bgm"
-FIXED_VOLUME_PCT = 35
+FIXED_VOLUME_PCT = 50
 
 
 def _find_music_file():
@@ -127,7 +127,7 @@ class MenuMusicPlayer:
         if self.is_playing:
             return True
 
-        # Path 1: Native Windows 7 PCM WAV via winsound (100% reliable, volume pre-baked at 35%)
+        # Path 1: Native Windows 7 PCM WAV via winsound (100% reliable, volume pre-baked at 50%)
         if self.music_path.lower().endswith(".wav") and winsound is not None:
             try:
                 winsound.PlaySound(
