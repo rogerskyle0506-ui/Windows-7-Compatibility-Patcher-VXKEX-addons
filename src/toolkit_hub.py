@@ -60,6 +60,7 @@ from dll_triage import DllTriagePanel
 from vxkex_manager import VxKexManagerPanel
 from tls_sidekick import TLSSidekickServer, DEFAULT_HOST, DEFAULT_PORT
 from menu_music import MenuMusicPlayer
+from game_patcher import VideoGamePatchesPanel
 from rabbit_theme import (
     PALETTE,
     apply_rabbit_theme,
@@ -442,6 +443,7 @@ class MainRevivalApp(ttk.Frame):
         self.tab_vxkex = ttk.Frame(self.nb)
         self.tab_tls = ttk.Frame(self.nb, padding=8)
         self.tab_apps = ttk.Frame(self.nb, padding=8)
+        self.tab_games = ttk.Frame(self.nb)
 
         self.nb.add(self.tab_wizard, text="1. Windows 7 Updater")
         self.nb.add(self.tab_triage, text="2. Fix a Broken Program")
@@ -449,6 +451,7 @@ class MainRevivalApp(ttk.Frame):
         self.nb.add(self.tab_vxkex, text="4. Windows 10/11 App Mode")
         self.nb.add(self.tab_tls, text="5. Modern Internet Bridge")
         self.nb.add(self.tab_apps, text="6. Essential Win7 Apps")
+        self.nb.add(self.tab_games, text="7. Video Game Patches")
 
         self._build_updater_tab()
         self._build_triage_tab(initial_scan_file)
@@ -456,6 +459,7 @@ class MainRevivalApp(ttk.Frame):
         self._build_vxkex_tab()
         self._build_tls_tab()
         self._build_apps_tab()
+        self._build_games_tab()
 
         if initial_scan_file:
             self.nb.select(self.tab_triage)
@@ -590,7 +594,7 @@ class MainRevivalApp(ttk.Frame):
         paned.add(log_frame, weight=2)
 
         self._health_map = {}
-        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.0 ready!", "cyan")
+        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.1 ready!", "cyan")
         self.log_wizard(f"System: {self.sys_profile['summary']}", "muted")
         self.log_wizard(f"Downloads folder for updates: {get_patch_cache_dir()}", "muted")
         self.after(200, self.start_deep_scan)
@@ -1142,6 +1146,7 @@ class MainRevivalApp(ttk.Frame):
 
         featured_ids = [
             "legacy_update",
+            "vxkex_next",
             "vxkex_latest",
             "vcredist_aio",
             "webview2_win7",
@@ -1182,6 +1187,23 @@ class MainRevivalApp(ttk.Frame):
                 command=launch_from_store,
             ).pack(anchor="e")
 
+    def _build_games_tab(self):
+        def trigger_from_games(action_id):
+            self.nb.select(self.tab_wizard)
+            self._run_single_action_confirmed(action_id)
+
+        def scan_from_games(exe_path):
+            self.nb.select(self.tab_triage)
+            self.triage_panel.load_and_scan(exe_path)
+
+        self.games_panel = VideoGamePatchesPanel(
+            self.tab_games,
+            on_run_action=trigger_from_games,
+            on_scan_exe=scan_from_games,
+            on_vxkex_changed=lambda: self.vxkex_panel.refresh(),
+        )
+        self.games_panel.pack(fill="both", expand=True)
+
     def shutdown(self):
         if self.msu_watcher.is_running:
             self.msu_watcher.stop()
@@ -1194,7 +1216,7 @@ class RabbitsRevivalShell:
 
     def __init__(self, root, initial_scan_file=None, force_setup=False):
         self.root = root
-        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.0")
+        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.1")
         self.root.geometry("1100x760")
         self.root.minsize(960, 660)
         apply_rabbit_theme(self.root)
