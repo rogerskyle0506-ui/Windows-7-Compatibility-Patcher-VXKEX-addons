@@ -67,15 +67,19 @@ from rabbit_theme import (
     style_text_widget,
     build_rabbit_header,
     load_banner_photo,
+    load_setup_bg_photo,
     HoverTip,
 )
 
 
 class GuidedSetupScreen(ttk.Frame):
     """
-    Friendly 2-Step Setup Screen shown when a user first clicks the single EXE:
-      Step 1 -> Click to Create Safety Backup (Windows Restore Point)
-      Step 2 -> Click to Install to PC & Add Shortcuts -> Automatically opens Main Patcher
+    Cinema Flanking 2-Step Guided Setup Screen:
+    Displays the full-color, untouched Skull-Rabbit studio background (assets/rabbit_bg_setup.png)
+    dead-center with ZERO dark overlay or washout:
+      - Left dark wing  -> Step 1 (Safety Backup) + Step 2 (Install to PC & Open Patcher)
+      - Center stage    -> 100% OPEN showcasing the Skull-Rabbit, waveforms & console!
+      - Right dark wing -> Plain-English overview + Live Setup Status log
     """
 
     def __init__(self, parent, sys_profile, on_enter_main):
@@ -85,85 +89,33 @@ class GuidedSetupScreen(ttk.Frame):
         self.backup_done = False
         self.busy = False
 
+        # Slim top title strip (keeps full room below for the full-size 16:9 artwork!)
         build_rabbit_header(
             self,
-            "Welcome to Rabbit's Windows 7 Universal Revival Patcher",
+            "Rabbit's Windows 7 Universal Revival Patcher",
             f"Simple 2-Step Guided Setup  •  Detected: {sys_profile['summary']}",
+            hero_mode=False,
         )
 
-        body = ttk.Frame(self, padding=16)
-        body.pack(fill="both", expand=True)
+        # Full-bleed studio stage Canvas displaying the untouched background artwork
+        self.stage = tk.Canvas(self, bg=PALETTE["bg"], highlightthickness=0, bd=0)
+        self.stage.pack(fill="both", expand=True)
 
-        # Two-column layout: Left = Skull-Rabbit Artwork + Overview | Right = Step 1 & Step 2 Cards
-        cols = ttk.Frame(body)
-        cols.pack(fill="both", expand=True)
+        bg_img = load_setup_bg_photo()
+        self._bg_img_id = None
+        if bg_img is not None:
+            self.stage._bg_ref = bg_img
+            self._bg_img_id = self.stage.create_image(560, 315, image=bg_img, anchor="center")
 
-        left_col = tk.Frame(cols, bg=PALETTE["panel"], padx=12, pady=12, highlightthickness=1, highlightbackground=PALETTE["border"])
-        left_col.pack(side="left", fill="y", padx=(0, 14))
+        # --- LEFT WING (docked in the natural 0%-25% dark studio wall: width 276px) ---
+        left_wing = tk.Frame(self.stage, bg=PALETTE["bg"])
 
-        banner_img = load_banner_photo()
-        if banner_img:
-            lbl_img = tk.Label(left_col, image=banner_img, bg=PALETTE["panel"])
-            lbl_img._img_ref = banner_img
-            lbl_img.pack(pady=(0, 12))
-        else:
-            tk.Label(
-                left_col,
-                text="RABBIT'S WIN7\nUNIVERSAL REVIVAL PATCHER",
-                bg=PALETTE["card"],
-                fg=PALETTE["cyan"],
-                font=("Segoe UI", 14, "bold"),
-                width=28,
-                height=8,
-                relief="solid",
-                bd=1,
-            ).pack(pady=(0, 12))
-
-        tk.Label(
-            left_col,
-            text="Keep Windows 7 Alive & Modern",
-            bg=PALETTE["panel"],
-            fg=PALETTE["cyan"],
-            font=("Segoe UI", 12, "bold"),
-            anchor="w",
-        ).pack(anchor="w")
-
-        tk.Label(
-            left_col,
-            text=(
-                "• Works on ALL Windows 7 editions (Home, Pro, Ultimate, Enterprise, N/KN)\n"
-                "• Deep-scans your PC and lists only the exact fixes you need\n"
-                "• Asks your permission before changing any file or setting\n"
-                "• 100% ad-free, local, and built in plain English"
-            ),
-            bg=PALETTE["panel"],
-            fg=PALETTE["text"],
-            font=("Segoe UI", 9),
-            justify="left",
-            wraplength=420,
-            pady=8,
-        ).pack(anchor="w")
-
-        tk.Label(
-            left_col,
-            text=f"Install Location: {get_install_dir()}",
-            bg=PALETTE["panel"],
-            fg=PALETTE["muted"],
-            font=("Segoe UI", 8),
-            wraplength=420,
-            justify="left",
-        ).pack(anchor="w", side="bottom")
-
-        # Right column: Guided Step 1 & Step 2
-        right_col = ttk.Frame(cols)
-        right_col.pack(side="left", fill="both", expand=True)
-
-        # --- STEP 1 CARD: SAFETY BACKUP ---
+        # STEP 1 CARD
         self.card1 = tk.Frame(
-            right_col,
+            left_wing,
             bg=PALETTE["card"],
-            padx=16,
-            pady=14,
+            padx=12,
+            pady=12,
             highlightthickness=2,
             highlightbackground=PALETTE["crimson"],
         )
@@ -173,56 +125,55 @@ class GuidedSetupScreen(ttk.Frame):
         s1_top.pack(fill="x")
         tk.Label(
             s1_top,
-            text="STEP 1 — Create a Safety Backup",
+            text="STEP 1 — Safety Backup",
             bg=PALETTE["card"],
             fg=PALETTE["crimson"],
-            font=("Segoe UI", 12, "bold"),
+            font=("Segoe UI", 10, "bold"),
         ).pack(side="left")
         self.lbl_s1_state = tk.Label(
             s1_top,
             text="WAITING",
             bg=PALETTE["card"],
             fg=PALETTE["warn"],
-            font=("Segoe UI", 9, "bold"),
+            font=("Segoe UI", 8, "bold"),
         )
         self.lbl_s1_state.pack(side="right")
 
         tk.Label(
             self.card1,
             text=(
-                "First, let's save a Windows System Restore Point. If you ever want to undo "
-                "changes later, Windows can roll right back to today's snapshot."
+                "Save a Windows System Restore Point first so you can always roll "
+                "your PC right back to today's snapshot."
             ),
             bg=PALETTE["card"],
             fg=PALETTE["text"],
-            font=("Segoe UI", 9),
-            wraplength=520,
+            font=("Segoe UI", 8),
+            wraplength=248,
             justify="left",
             pady=6,
         ).pack(anchor="w")
 
-        s1_btns = tk.Frame(self.card1, bg=PALETTE["card"])
-        s1_btns.pack(fill="x", pady=(4, 0))
         self.btn_step1 = ttk.Button(
-            s1_btns,
-            text="Step 1: Create Safety Backup Now",
+            self.card1,
+            text="1. Create Safety Backup Now",
             style="Primary.TButton",
             command=self.run_step1_backup,
         )
-        self.btn_step1.pack(side="left")
+        self.btn_step1.pack(fill="x", pady=(2, 4))
+
         self.btn_skip1 = ttk.Button(
-            s1_btns,
+            self.card1,
             text="Skip Backup (Already Backed Up)",
             command=self.skip_step1,
         )
-        self.btn_skip1.pack(side="right")
+        self.btn_skip1.pack(fill="x")
 
-        # --- STEP 2 CARD: INSTALL & AUTO-LAUNCH ---
+        # STEP 2 CARD
         self.card2 = tk.Frame(
-            right_col,
+            left_wing,
             bg=PALETTE["card"],
-            padx=16,
-            pady=14,
+            padx=12,
+            pady=12,
             highlightthickness=1,
             highlightbackground=PALETTE["border"],
         )
@@ -232,64 +183,139 @@ class GuidedSetupScreen(ttk.Frame):
         s2_top.pack(fill="x")
         tk.Label(
             s2_top,
-            text="STEP 2 — Install & Open Revival Patcher",
+            text="STEP 2 — Install Patcher",
             bg=PALETTE["card"],
             fg=PALETTE["cyan"],
-            font=("Segoe UI", 12, "bold"),
+            font=("Segoe UI", 10, "bold"),
         ).pack(side="left")
         self.lbl_s2_state = tk.Label(
             s2_top,
-            text="FINISH STEP 1 FIRST",
+            text="STEP 1 FIRST",
             bg=PALETTE["card"],
             fg=PALETTE["muted"],
-            font=("Segoe UI", 9, "bold"),
+            font=("Segoe UI", 8, "bold"),
         )
         self.lbl_s2_state.pack(side="right")
 
         tk.Label(
             self.card2,
             text=(
-                "Next, we install Rabbit's Windows 7 Universal Revival Patcher onto your PC, "
-                "add the Rabbit shortcut to your Desktop & right-click menu, and automatically "
-                "open the Revival Patcher so you can scan and patch your Windows 7 system."
+                "Installs Rabbit's Patcher onto your PC, adds the Skull-Rabbit icon to "
+                "your Desktop & right-click menu, and opens the Revival Patcher automatically."
             ),
             bg=PALETTE["card"],
             fg=PALETTE["text"],
-            font=("Segoe UI", 9),
-            wraplength=520,
+            font=("Segoe UI", 8),
+            wraplength=248,
             justify="left",
             pady=6,
         ).pack(anchor="w")
 
-        s2_btns = tk.Frame(self.card2, bg=PALETTE["card"])
-        s2_btns.pack(fill="x", pady=(4, 0))
         self.btn_step2 = ttk.Button(
-            s2_btns,
-            text="Step 2: Install to My PC & Open Patcher",
+            self.card2,
+            text="2. Install to PC & Open Patcher",
             style="Green.TButton",
             command=self.run_step2_install,
             state="disabled",
         )
-        self.btn_step2.pack(side="left")
+        self.btn_step2.pack(fill="x", pady=(2, 4))
 
         ttk.Button(
-            s2_btns,
+            self.card2,
             text="Open Without Installing",
             command=lambda: self.on_enter_main(),
-        ).pack(side="right")
+        ).pack(fill="x")
 
-        # Live Setup Activity Log
-        log_box = ttk.LabelFrame(right_col, text="Live Setup Status", padding=6)
-        log_box.pack(fill="both", expand=True)
-        self.prog = ttk.Progressbar(log_box, mode="indeterminate")
+        # --- RIGHT WING (docked in the natural 75%-100% dark studio wall: width 276px) ---
+        right_wing = tk.Frame(self.stage, bg=PALETTE["bg"])
+
+        info_card = tk.Frame(
+            right_wing,
+            bg=PALETTE["card"],
+            padx=12,
+            pady=10,
+            highlightthickness=1,
+            highlightbackground=PALETTE["border"],
+        )
+        info_card.pack(fill="x", pady=(0, 12))
+        tk.Label(
+            info_card,
+            text="Keep Windows 7 Alive",
+            bg=PALETTE["card"],
+            fg=PALETTE["cyan"],
+            font=("Segoe UI", 10, "bold"),
+            anchor="w",
+        ).pack(anchor="w")
+        tk.Label(
+            info_card,
+            text=(
+                "• Works on ALL Windows 7 editions\n"
+                "• Deep-scans 15 system requirements\n"
+                "• Plain-English steps & live progress\n"
+                "• Dedicated Epic, Steam & Xbox fixes\n"
+                "• 100% local, ad-free & user-confirmed"
+            ),
+            bg=PALETTE["card"],
+            fg=PALETTE["text"],
+            font=("Segoe UI", 8),
+            justify="left",
+            wraplength=248,
+            pady=4,
+        ).pack(anchor="w")
+        tk.Label(
+            info_card,
+            text=f"Folder: {get_install_dir()}",
+            bg=PALETTE["card"],
+            fg=PALETTE["muted"],
+            font=("Segoe UI", 7),
+            wraplength=248,
+            justify="left",
+        ).pack(anchor="w", pady=(2, 0))
+
+        # Live Setup Status Card
+        log_card = tk.Frame(
+            right_wing,
+            bg=PALETTE["card"],
+            padx=10,
+            pady=10,
+            highlightthickness=1,
+            highlightbackground=PALETTE["border"],
+        )
+        log_card.pack(fill="both", expand=True)
+        tk.Label(
+            log_card,
+            text="Live Setup Status",
+            bg=PALETTE["card"],
+            fg=PALETTE["cyan"],
+            font=("Segoe UI", 9, "bold"),
+            anchor="w",
+        ).pack(anchor="w", pady=(0, 4))
+        self.prog = ttk.Progressbar(log_card, mode="indeterminate")
         self.prog.pack(fill="x", pady=(0, 6))
-        self.log_txt = tk.Text(log_box, wrap="word", height=7)
+        self.log_txt = tk.Text(log_card, wrap="word", height=13, width=32)
         style_text_widget(self.log_txt, mono=True)
         self.log_txt.pack(fill="both", expand=True)
 
-        self.log("Welcome! Click 'Step 1: Create Safety Backup Now' to begin.", "cyan")
+        # Place left & right wings on the Canvas so the CENTER stays 100% open for the Skull-Rabbit!
+        self._left_win = self.stage.create_window(16, 18, window=left_wing, anchor="nw", width=278)
+        self._right_win = self.stage.create_window(1104, 18, window=right_wing, anchor="ne", width=278)
+
+        def _layout_stage(event):
+            w = max(920, event.width)
+            h = max(560, event.height)
+            if self._bg_img_id is not None:
+                self.stage.coords(self._bg_img_id, w // 2, h // 2)
+            wing_w = min(295, max(250, int(w * 0.245)))
+            self.stage.coords(self._left_win, 14, 16)
+            self.stage.itemconfigure(self._left_win, width=wing_w)
+            self.stage.coords(self._right_win, w - 14, 16)
+            self.stage.itemconfigure(self._right_win, width=wing_w, height=max(420, h - 32))
+
+        self.stage.bind("<Configure>", _layout_stage)
+
+        self.log("Welcome! Click '1. Create Safety Backup Now' on the left to start.", "cyan")
         if not is_admin() and os.name == "nt":
-            self.log("[TIP] For full patching, right-click the EXE and pick 'Run as administrator'.", "warn")
+            self.log("[TIP] Right-click the EXE and pick 'Run as administrator' for full patching.", "warn")
 
     def log(self, msg, tag=None):
         def _w():
@@ -398,7 +424,7 @@ class MainRevivalApp(ttk.Frame):
 
         # Top Rabbit Header
         def build_right_controls(box):
-            row1 = tk.Frame(box, bg=PALETTE["panel"])
+            row1 = tk.Frame(box, bg=PALETTE["bg"])
             row1.pack(anchor="e", pady=(0, 4))
             admin_color = PALETTE["pass"] if is_admin() else PALETTE["fail"]
             admin_txt = "ADMIN: READY" if is_admin() else "RUN AS ADMIN"
@@ -594,7 +620,7 @@ class MainRevivalApp(ttk.Frame):
         paned.add(log_frame, weight=2)
 
         self._health_map = {}
-        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.2 ready!", "cyan")
+        self.log_wizard("Rabbit's Windows 7 Universal Revival Patcher v5.3 ready!", "cyan")
         self.log_wizard(f"System: {self.sys_profile['summary']}", "muted")
         self.log_wizard(f"Downloads folder for updates: {get_patch_cache_dir()}", "muted")
         self.after(200, self.start_deep_scan)
@@ -1216,13 +1242,13 @@ class RabbitsRevivalShell:
 
     def __init__(self, root, initial_scan_file=None, force_setup=False):
         self.root = root
-        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.2")
-        self.root.geometry("1100x760")
-        self.root.minsize(960, 660)
+        self.root.title("Rabbit's Windows 7 Universal Revival Patcher v5.3")
+        self.root.geometry("1120x740")
+        self.root.minsize(1040, 680)
         apply_rabbit_theme(self.root)
 
         self.sys_profile = get_system_profile()
-        self.music_player = MenuMusicPlayer(volume_pct=35, log_cb=_trace)
+        self.music_player = MenuMusicPlayer(volume_pct=50, log_cb=_trace)
         self.current_view = None
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
@@ -1233,7 +1259,7 @@ class RabbitsRevivalShell:
         else:
             self.show_main()
 
-        # Auto-play background soundtrack at a clear, non-startling level (35%)
+        # Auto-play background soundtrack at a clear, punchy level (50%)
         self.root.after(350, self.music_player.start)
 
     def _clear_view(self):
