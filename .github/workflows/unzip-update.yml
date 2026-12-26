@@ -1,0 +1,107 @@
+name: Auto-Unzip Uploaded Update Archive
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**.zip'
+  workflow_dispatch:
+    inputs:
+      zip_filename:
+        description: 'Optional specific .zip filename to unpack (leave blank to unpack all root .zip files)'
+        required: false
+        default: ''
+      trigger_build:
+        description: 'Trigger Build Win7 workflow after unzipping'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Unpack uploaded ZIP safely
+        shell: python
+        env:
+          TARGET_ZIP: ${{ github.event.inputs.zip_filename }}
+        run: |
+          import glob, os, shutil, zipfile
+
+          zips = [os.environ["TARGET_ZIP"]] if os.environ.get("TARGET_ZIP") else sorted(glob.glob("*.zip"))
+          if not zips:
+              print("No .zip files found in repo root.")
+              raise SystemExit(0)
+
+          pending_wf = []
+          for zp in zips:
+              if not os.path.isfile(zp):
+                  continue
+              print(f"Unpacking: {zp}")
+              tmp = "_tmp_extract"
+              if os.path.exists(tmp):
+                  shutil.rmtree(tmp)
+              os.makedirs(tmp, exist_ok=True)
+              with zipfile.ZipFile(zp, "r") as zf:
+                  zf.extractall(tmp)
+
+              entries = [e for e in os.listdir(tmp) if e not in ("__MACOSX", ".DS_Store")]
+              src_root = os.path.join(tmp, entries[0]) if len(entries) == 1 and os.path.isdir(os.path.join(tmp, entries[0])) else tmp
+
+              for root, dirs, files in os.walk(src_root):
+                  dirs[:] = [d for d in dirs if d not in ("__MACOSX", ".git", "__pycache__")]
+                  for fn in files:
+                      if fn in (".DS_Store", "Thumbs.db"):
+                          continue
+                      src_file = os.path.join(root, fn)
+                      rel = os.path.relpath(src_file, src_root).replace("\\", "/")
+
+                      # Protect against GITHUB_TOKEN workflow push rejection
+                      if rel.startswith(".github/workflows/"):
+                          if os.path.isfile(rel) and open(rel, "rb").read() == open(src_file, "rb").read():
+                              continue
+                          dest = os.path.join("_pending_workflows", os.path.basename(rel))
+                          os.makedirs(os.path.dirname(dest), exist_ok=True)
+                          shutil.copy2(src_file, dest)
+                          pending_wf.append(rel)
+                          continue
+
+                      os.makedirs(os.path.dirname(rel) or ".", exist_ok=True)
+                      shutil.copy2(src_file, rel)
+
+              shutil.rmtree(tmp, ignore_errors=True)
+              os.remove(zp)
+              print(f"Removed processed archive: {zp}")
+
+          if pending_wf:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+                  s.write("### Workflow Files Staged in `_pending_workflows/`\n")
+                  s.write("GitHub blocks automated tokens from overwriting `.github/workflows/`. Copy these manually if updated:\n")
+                  for wf in pending_wf:
+                      s.write(f"- `{wf}`\n")
+
+      - name: Commit & push unpacked update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No file changes to commit."
+          else
+            git commit -m "chore: unpack uploaded update archive"
+            git push
+          fi
+
+      - name: Trigger Windows 7 EXE build
+        if: ${{ github.event.inputs.trigger_build != 'false' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run build-win7.yml || true

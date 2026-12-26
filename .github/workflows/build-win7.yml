@@ -1,9 +1,12 @@
-name: Build Rabbits Win7 Universal Revival Patcher v5.4
+name: Build Rabbits Win7 Universal Revival Patcher v6.0
 
 on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+    paths-ignore:
+      - '**.zip'
+      - '_pending_workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -17,82 +20,112 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify required source files exist
-        shell: cmd
-        run: |
-          for %%F in (src\toolkit_hub.py src\auto_patcher.py src\rabbit_theme.py src\menu_music.py src\game_patcher.py src\win7_mods.py src\mods_store.py src\win7_health.py src\pe_scanner.py src\fix_engine.py src\vxkex_registry.py src\dll_triage.py src\vxkex_manager.py src\tls_sidekick.py data\fix_database.json scripts\make_rabbit_assets.py stub\stub_shim.cpp) do (
-            if not exist "%%F" (
-              echo ERROR: Missing required file: %%F
-              exit /b 1
-            )
-          )
-          echo All required source files verified!
-
       - name: Set up Python 3.7.9 (Windows 7 SP1 compatible)
         uses: actions/setup-python@v5
         with:
           python-version: '3.7.9'
           architecture: x64
 
-      - name: Install Python dependencies and build tools
+      - name: Set up FFmpeg for 50% Native Win7 WAV Soundtrack
+        uses: AnimMouse/setup-ffmpeg@v1
+
+      - name: Install Python dependencies
         shell: cmd
         run: |
           python -m pip install --upgrade "pip==24.0"
           pip install -r requirements.txt
-          pip install pyinstaller==5.13.2 Pillow==9.5.0
+          pip install pyinstaller==5.13.2 pillow==9.5.0
 
-      - name: Set up FFmpeg (converts menu soundtrack to native Win7 WAV at 50% volume)
-        uses: AnimMouse/setup-ffmpeg@v1
-
-      - name: Generate Rabbit EXE Icon, Header Badge & Welcome Banner
+      - name: Verify required v6.0 project structure
         shell: cmd
         run: |
-          python scripts\make_rabbit_assets.py
+          for %%F in (main.py data\fix_database.json stub\stub_shim.cpp scripts\build_assets.py src\core\paths.py src\core\health_scanner.py src\engines\auto_patcher.py src\ui\app_shell.py) do (
+            if not exist "%%F" (
+              echo MISSING REQUIRED FILE: %%F
+              exit /b 1
+            )
+          )
+
+      - name: Build HD single-image buttons, banners, headers, emblems, icons & 50% WAV audio
+        shell: cmd
+        run: python scripts\build_assets.py
 
       - name: Setup MSVC x64 compiler
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
 
-      - name: Compile 64-bit Stub Shim DLL (to pack inside single EXE)
+      - name: Compile 64-bit Win7 Stub Shim DLL
         shell: cmd
         run: |
-          if not exist build_stubs mkdir build_stubs
-          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_x64.obj /Fe:build_stubs\stub_shim_x64.dll
+          if not exist dist\stubs mkdir dist\stubs
+          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_x64.obj /Fe:dist\stubs\stub_shim_x64.dll
 
       - name: Setup MSVC x86 compiler
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x86
 
-      - name: Compile 32-bit Stub Shim DLL (to pack inside single EXE)
+      - name: Compile 32-bit Win7 Stub Shim DLL
         shell: cmd
         run: |
-          if not exist build_stubs mkdir build_stubs
-          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_x86.obj /Fe:build_stubs\stub_shim_x86.dll
+          cl /nologo /LD /MT /O2 /D_WIN32_WINNT=0x0601 stub\stub_shim.cpp /Fo:stub_x86.obj /Fe:dist\stubs\stub_shim_x86.dll
 
-      - name: Build single all-in-one RabbitsWin7UniversalRevivalPatcher.exe
+      - name: Build single icon-branded Windows 7 EXE
         shell: cmd
         run: |
-          set "MUSIC_ARG="
-          if exist assets\menu_music.mp3 set MUSIC_ARG=--add-data "assets\menu_music.mp3;assets"
-          if exist assets\menu_music.wav set MUSIC_ARG=--add-data "assets\menu_music.wav;assets"
-          pyinstaller --noconfirm --clean --noupx --onefile --windowed --uac-admin --icon assets\rabbit_icon.ico --paths src --paths stub --add-data "data\fix_database.json;data" --add-data "assets\rabbit_icon.ico;assets" --add-data "assets\rabbit_badge.png;assets" --add-data "assets\rabbit_banner.png;assets" --add-data "assets\rabbit_bg_setup.png;assets" --add-data "assets\rabbit_header_bg.png;assets" %MUSIC_ARG% --add-data "build_stubs\stub_shim_x64.dll;stubs" --add-data "build_stubs\stub_shim_x86.dll;stubs" --collect-data certifi --hidden-import _ssl --hidden-import _tkinter --hidden-import auto_patcher --hidden-import rabbit_theme --hidden-import menu_music --hidden-import game_patcher --hidden-import win7_mods --hidden-import mods_store --hidden-import win7_health --hidden-import pe_scanner --hidden-import fix_engine --hidden-import vxkex_registry --hidden-import dll_triage --hidden-import vxkex_manager --hidden-import tls_sidekick --name RabbitsWin7UniversalRevivalPatcher src\toolkit_hub.py
+          pyinstaller --noconfirm --clean --noupx --onefile --windowed --uac-admin ^
+            --icon assets\rabbit_icon.ico ^
+            --paths . ^
+            --add-data "data\fix_database.json;data" ^
+            --add-data "assets\*.png;assets" ^
+            --add-data "assets\rabbit_icon.ico;assets" ^
+            --add-data "assets\menu_music.*;assets" ^
+            --add-data "dist\stubs\stub_shim_x64.dll;stubs" ^
+            --add-data "dist\stubs\stub_shim_x86.dll;stubs" ^
+            --collect-data certifi ^
+            --hidden-import _ssl ^
+            --hidden-import _tkinter ^
+            --hidden-import winsound ^
+            --hidden-import src.core.paths ^
+            --hidden-import src.core.logger ^
+            --hidden-import src.core.event_bus ^
+            --hidden-import src.core.health_scanner ^
+            --hidden-import src.core.vxkex_registry ^
+            --hidden-import src.core.menu_music ^
+            --hidden-import src.engines.auto_patcher ^
+            --hidden-import src.engines.fix_engine ^
+            --hidden-import src.engines.pe_scanner ^
+            --hidden-import src.engines.tls_sidekick ^
+            --hidden-import src.engines.win7_mods ^
+            --hidden-import src.ui.theme ^
+            --hidden-import src.ui.setup_view ^
+            --hidden-import src.ui.updater_tab ^
+            --hidden-import src.ui.triage_tab ^
+            --hidden-import src.ui.error_tab ^
+            --hidden-import src.ui.vxkex_tab ^
+            --hidden-import src.ui.tls_tab ^
+            --hidden-import src.ui.mods_tab ^
+            --hidden-import src.ui.games_tab ^
+            --hidden-import src.ui.app_shell ^
+            --hidden-import stub.stub_generator ^
+            --name RabbitsWin7UniversalRevivalPatcher main.py
 
-      - name: Package clean user download (Single EXE + User README)
+      - name: Stage clean end-user release package
         shell: cmd
         run: |
-          if exist *.obj del /q *.obj
-          copy README.md dist\
+          if not exist release_pkg mkdir release_pkg
+          copy dist\RabbitsWin7UniversalRevivalPatcher.exe release_pkg\
+          copy README.md release_pkg\
 
-      - name: Upload Clean User Build Artifact
+      - name: Upload Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Rabbits-Win7-Universal-Revival-Patcher-v5.4
-          path: dist/
+          name: Rabbits-Win7-Universal-Revival-Patcher-v6.0
+          path: release_pkg/
 
       - name: Create GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          files: release_pkg/*

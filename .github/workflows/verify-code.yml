@@ -1,0 +1,52 @@
+name: Verify Python 3.7 Compatibility & Code Health
+
+on:
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - '**.zip'
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Python 3.7 AST, Escape, JSON & Win7 Crash-Guard Checks
+        shell: python
+        run: |
+          import ast, glob, json, os, warnings
+
+          errors = []
+          py_files = ["main.py"] + glob.glob("src/**/*.py", recursive=True) + glob.glob("scripts/*.py") + glob.glob("stub/*.py")
+          for f in sorted(set(py_files)):
+              if not os.path.isfile(f):
+                  continue
+              src = open(f, "r", encoding="utf-8").read()
+              with warnings.catch_warnings(record=True) as w:
+                  warnings.simplefilter("always", SyntaxWarning)
+                  try:
+                      ast.parse(src, filename=f, feature_version=(3, 7))
+                  except SyntaxError as e:
+                      errors.append(f"SyntaxError in {f}: {e}")
+                  for warn in w:
+                      errors.append(f"Warning in {f}: {warn.message}")
+
+          with open("data/fix_database.json", "r", encoding="utf-8") as jf:
+              db = json.load(jf)
+              if "entries" not in db:
+                  errors.append("data/fix_database.json missing 'entries' key")
+
+          req = open("requirements.txt", "r", encoding="utf-8").read()
+          if "charset-normalizer==2.1.1" not in req:
+              errors.append("requirements.txt must pin charset-normalizer==2.1.1 for Win7 stability!")
+
+          if errors:
+              for e in errors:
+                  print("FAIL:", e)
+              raise SystemExit(1)
+          print(f"ALL CHECKS PASSED ({len(py_files)} Python files verified for Python 3.7 SP1 compatibility).")
