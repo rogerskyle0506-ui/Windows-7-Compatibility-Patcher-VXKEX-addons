@@ -596,12 +596,12 @@ def apply_tls12_registry_fix(log_cb=None):
 
     try:
         for p in paths_winhttp:
-            log(f"  [REG] Setting DefaultSecureProtocols=0xA00 in HKLM\{p}")
+            log(f"  [REG] Setting DefaultSecureProtocols=0xA00 in HKLM\\{p}")
             with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, p, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.SetValueEx(k, "DefaultSecureProtocols", 0, winreg.REG_DWORD, 0x00000A00)
 
         for p in schannel_protocols:
-            log(f"  [REG] Enabling SChannel client protocol in HKLM\{p}")
+            log(f"  [REG] Enabling SChannel client protocol in HKLM\\{p}")
             with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, p, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.SetValueEx(k, "DisabledByDefault", 0, winreg.REG_DWORD, 0)
                 winreg.SetValueEx(k, "Enabled", 0, winreg.REG_DWORD, 1)
@@ -612,7 +612,7 @@ def apply_tls12_registry_fix(log_cb=None):
         if is_os_64bit():
             dotnet_paths.append(r"SOFTWARE\Wow6432Node\Microsoft\.NETFramework\v4.0.30319")
         for p in dotnet_paths:
-            log(f"  [REG] Enabling .NET Strong Crypto in HKLM\{p}")
+            log(f"  [REG] Enabling .NET Strong Crypto in HKLM\\{p}")
             with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, p, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.SetValueEx(k, "SchUseStrongCrypto", 0, winreg.REG_DWORD, 1)
                 winreg.SetValueEx(k, "SystemDefaultTlsVersions", 0, winreg.REG_DWORD, 1)
@@ -652,7 +652,7 @@ def update_root_certificates(log_cb=None):
                 + (gen.stdout or "") + (gen.stderr or ""),
             )
 
-        log("  [CERT] Importing fresh root certificates into Windows LocalMachine\Root store...")
+        log("  [CERT] Importing fresh root certificates into Windows LocalMachine\\Root store...")
         ps_cmd = (
             f"$sst = (Get-ChildItem -Path '{sst_path}'); "
             r"$sst | Import-Certificate -CertStoreLocation Cert:\LocalMachine\Root"
