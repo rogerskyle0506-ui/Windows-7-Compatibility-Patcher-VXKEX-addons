@@ -1,2 +1,0 @@
-pyinstaller==5.13.2
-pyinstaller-hooks-contrib==2024.7
