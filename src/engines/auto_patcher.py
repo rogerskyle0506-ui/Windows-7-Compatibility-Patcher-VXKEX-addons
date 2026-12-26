@@ -1,4 +1,4 @@
-"""
+r"""
 Automated Windows 7 Revival Patcher Engine + Self-Installer (Python 3.7 compatible).
 - Built-in PC installer (copies single EXE, extracts skull-rabbit icon, creates Desktop/Start/SendTo shortcuts)
 - Tracks first-run setup completion cleanly in %APPDATA%\RabbitsWin7Revival
@@ -15,6 +15,8 @@ import shutil
 import zipfile
 import threading
 import subprocess
+
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) if os.name == "nt" else 0
 import webbrowser
 # Disable OpenSSL 1.1.1 AVX/AVX2 paths that can crash older Windows 7 CPUs (0xc000001d)
 os.environ.setdefault("OPENSSL_ia32cap", "~0x200000200000000")
@@ -473,7 +475,7 @@ PATCH_CATALOG = {
             "Official Valve command-line tool that downloads and updates your Steam games on Windows 7 "
             "even if the graphical Steam client ever refuses to connect."
         ),
-        "tech_desc": "Downloads steamcmd.zip from Valve CDN, extracts to Downloads\RabbitsWin7Patches\SteamCMD, and launches steamcmd.exe.",
+        "tech_desc": "Downloads steamcmd.zip from Valve CDN, extracts to Downloads\\RabbitsWin7Patches\\SteamCMD, and launches steamcmd.exe.",
     },
     "prism_launcher": {
         "id": "prism_launcher",
@@ -1692,7 +1694,7 @@ def install_cab_file(cab_path, log_cb=None):
 
 
 def install_msu_file(msu_path, log_cb=None):
-    """
+    r"""
     Bulletproof Windows 7 .MSU installer:
     1. Unpacks the inner .CAB via expand.exe and installs with DISM (/Online /Add-Package)
        — works even when Windows Update service (wuauserv) is broken/stopped, with live % progress!
