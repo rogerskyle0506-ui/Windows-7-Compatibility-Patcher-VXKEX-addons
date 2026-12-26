@@ -1,0 +1,9 @@
+# Pure-Python Windows 7 SP1 safe runtime dependencies
+# CRITICAL: charset-normalizer MUST stay pinned at 2.1.1 (pure Python)
+# because 3.x ships mypyc C extensions that crash Win7 PyInstaller EXEs!
+charset-normalizer==2.1.1
+urllib3==1.26.18
+idna==3.6
+certifi==2024.2.2
+requests==2.31.0
+pefile==2023.2.7

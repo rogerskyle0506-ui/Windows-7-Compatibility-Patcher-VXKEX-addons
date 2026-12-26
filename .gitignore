@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+build/
+dist/
+release_pkg/
+*.spec
+*.obj
+*.exp
+*.lib
+*.log
+*.bak
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+_pending_workflows/

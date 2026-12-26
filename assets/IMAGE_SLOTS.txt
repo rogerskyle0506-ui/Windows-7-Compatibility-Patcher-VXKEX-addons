@@ -1,0 +1,24 @@
+RABBIT'S WIN7 UNIVERSAL REVIVAL PATCHER v6.0 — ALL 14 SINGLE-IMAGE HD ASSETS
+===========================================================================
+
+Every UI surface has its own individual 2K single-image file packed right here
+in assets/ (zero collages, zero external URLs). During GitHub builds,
+scripts/build_assets.py converts all 14 images + your MP3 into crisp PNG plates,
+hover glow states, multi-size Windows .ico, and a 50%-volume Win7 PCM .wav:
+
+ 1. hero_studio.jpg        (16:9 Full-Bleed Studio Hero — Setup & Hero Header)
+ 2. backgroundoption7.jpg  (16:9 Original Studio Backdrop Backup)
+ 3. emblem_mascot.jpg      (1:1 Skull-Rabbit Titanium Medallion — EXE Icon & Sidebar)
+ 4. header_bar.jpg         (8:1 Wide Riveted Gunmetal Console Top Header Bar)
+ 5. banner_section.jpg     (8:1 Wide Titanium & Carbon-Fiber Section Banner Plate)
+ 6. btn_primary.jpg        (4:1 Crimson-Lit Machined Hardware Button Plate)
+ 7. btn_cyan.jpg           (4:1 Electric-Cyan Machined Hardware Button Plate)
+ 8. btn_steel.jpg          (4:1 Dark Brushed-Steel Secondary Button Plate)
+ 9. emblem_updater.jpg     (1:1 Titanium Security Shield — Section 1 Updater)
+10. emblem_triage.jpg      (1:1 Microchip & Diagnostic Optical Lens — Section 2)
+11. emblem_errors.jpg      (1:1 Alert Prism & Waveform Core — Section 3)
+12. emblem_vxkex.jpg       (1:1 Interlocking Compatibility Core Cube — Section 4)
+13. emblem_tls.jpg         (1:1 Cryptographic Padlock & Fiber Rings — Section 5)
+14. emblem_mods.jpg        (1:1 Titanium Gear & Crossed Wrenches — Section 6)
+15. emblem_gaming.jpg      (1:1 Steel & Carbon-Fiber Controller — Section 7)
+16. We want that smoke so don't choke (1).mp3 (50% Locked Win7 PCM WAV Soundtrack)
